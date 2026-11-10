@@ -1,12 +1,10 @@
-package com.gimpel.kanki
+package com.gimpel.fari.app
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
-import androidx.compose.material3.MaterialTheme
-import com.gimpel.kanki.ui.EmptyStateScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -22,9 +20,7 @@ class MainActivity : ComponentActivity() {
             ),
         )
         setContent {
-            MaterialTheme {
-                EmptyStateScreen()
-            }
+            FariApp()
         }
     }
 }

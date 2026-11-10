@@ -1,8 +1,5 @@
-package com.gimpel.kanki.ui
+package com.gimpel.fari.feature.library.presentation
 
-import android.content.Intent
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -68,28 +65,22 @@ fun EmptyStateScreen(
     onAccountClick: () -> Unit = {},
     onHelpClick: () -> Unit = {},
     onSettingsClick: () -> Unit = {},
-    onImportSelected: (android.net.Uri) -> Unit = {},
+    onImportClick: () -> Unit = {},
 ) {
-    val filePicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult(),
-    ) { result ->
-        result.data?.data?.let(onImportSelected)
-    }
-
     Scaffold(
         containerColor = WarmBackground,
         contentWindowInsets = WindowInsets(0),
         topBar = {
             CenterAlignedTopAppBar(
                 title = {
-                    Text("Parlo", color = Forest, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("Fari", color = Forest, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 },
                 actions = {
                     IconButton(onClick = onAccountClick) {
                         Icon(Icons.Outlined.AccountCircle, contentDescription = "Account", tint = Forest)
                     }
                 },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = WarmBackground),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = WarmBackground),
             )
         },
         bottomBar = {
@@ -158,14 +149,7 @@ fun EmptyStateScreen(
                     )
                     Spacer(Modifier.height(20.dp))
                     Button(
-                        onClick = {
-                            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                                addCategory(Intent.CATEGORY_OPENABLE)
-                                type = "*/*"
-                                putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("text/plain", "application/octet-stream"))
-                            }
-                            filePicker.launch(intent)
-                        },
+                        onClick = onImportClick,
                         shape = CircleShape,
                         colors = ButtonDefaults.buttonColors(containerColor = Forest, contentColor = Color.White),
                         modifier = Modifier.fillMaxWidth(),

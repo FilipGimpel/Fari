@@ -1,4 +1,4 @@
-package com.gimpel.kanki
+package com.gimpel.fari
 
 import org.junit.Test
 
