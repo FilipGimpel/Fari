@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,6 +33,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,9 +46,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gimpel.fari.core.domain.model.DeckImportSelection
+import com.gimpel.fari.core.domain.model.ImportDeck
+import com.gimpel.fari.core.domain.model.ImportNote
 
 private val WarmBackground = Color(0xFFFAF8F5)
 private val Forest = Color(0xFF1B4332)
@@ -79,8 +84,12 @@ fun DeckImportScreen(
         },
         bottomBar = {
             Column(
-                Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 16.dp, vertical = 12.dp),
+                Modifier.fillMaxWidth()
+                    .background(WarmBackground)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Button(
                     onClick = { onAction(ImportAction.ConfirmImport) },
@@ -108,6 +117,7 @@ fun DeckImportScreen(
                 }
                 TextButton(
                     enabled = !state.isSaving,
+                    modifier = Modifier.fillMaxWidth().height(58.dp).padding(),
                     onClick = { onAction(ImportAction.RequestCancel) },
                 ) { Text("Cancel and pick another file", color = MutedText, fontSize = 13.sp) }
             }
@@ -166,6 +176,49 @@ fun DeckImportScreen(
             text = { Text(message, color = MutedText) },
             confirmButton = { TextButton(onClick = { onAction(ImportAction.DismissError) }) { Text("OK", color = Forest) } },
         )
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFFFAF8F5, name = "Deck import")
+@Composable
+private fun DeckImportScreenPreview() {
+    val italianNotes = listOf(
+        ImportNote(listOf("Buongiorno", "Good morning"), setOf("greetings", "beginner"), "Basic", "1"),
+        ImportNote(listOf("Come stai?", "How are you?"), setOf("greetings", "conversation"), "Basic", "2"),
+        ImportNote(listOf("Vorrei un caffè.", "I would like a coffee."), setOf("travel", "beginner"), "Basic", "3"),
+        ImportNote(listOf("Dov'è la stazione?", "Where is the station?"), setOf("travel"), "Basic", "4"),
+    )
+    val state = ImportUiState(
+        decks = listOf(
+            DeckImportSelection(
+                deck = ImportDeck("Italian — Everyday phrases", italianNotes),
+                excludedTags = setOf("travel"),
+            ),
+            DeckImportSelection(
+                deck = ImportDeck(
+                    "Italian — Food & cafés",
+                    listOf(
+                        ImportNote(listOf("Il conto, per favore.", "The bill, please."), setOf("restaurant", "beginner"), "Basic", "5"),
+                        ImportNote(listOf(" senza zucchero", "without sugar"), setOf("restaurant", "advanced"), "Basic", "6"),
+                        ImportNote(listOf("un tavolo per due", "a table for two"), setOf("restaurant", "travel"), "Basic", "7"),
+                    ),
+                ),
+            ),
+            DeckImportSelection(
+                deck = ImportDeck(
+                    "Italian — Verb forms",
+                    listOf(
+                        ImportNote(listOf("andare", "to go"), setOf("verbs", "advanced"), "Basic", "8"),
+                        ImportNote(listOf("sono andato", "I went"), setOf("verbs", "past tense"), "Basic", "9"),
+                    ),
+                ),
+                enabled = false,
+            ),
+        ),
+    )
+
+    MaterialTheme {
+        DeckImportScreen(state = state, onAction = {})
     }
 }
 
@@ -266,3 +319,4 @@ private fun TagPill(label: String) {
         fontSize = 10.sp,
     )
 }
+
