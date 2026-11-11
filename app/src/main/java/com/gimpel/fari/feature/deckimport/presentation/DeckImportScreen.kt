@@ -1,5 +1,7 @@
 package com.gimpel.fari.feature.deckimport.presentation
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -39,6 +41,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -49,15 +53,42 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gimpel.fari.core.domain.model.DeckImportSelection
 import com.gimpel.fari.core.domain.model.ImportDeck
 import com.gimpel.fari.core.domain.model.ImportNote
+import org.koin.compose.viewmodel.koinViewModel
 
 private val WarmBackground = Color(0xFFFAF8F5)
 private val Forest = Color(0xFF1B4332)
 private val Terracotta = Color(0xFFC85A32)
 private val MutedText = Color(0xFF5B655F)
 private val Outline = Color(0xFFE2DED9)
+
+@Composable
+fun DeckImportRoute(onNavigateBack: () -> Unit) {
+    val viewModel: ImportViewModel = koinViewModel()
+    val documentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) {
+            viewModel.onAction(ImportAction.PickerCancelled)
+        } else {
+            viewModel.onAction(ImportAction.FileSelected(uri.toString()))
+        }
+    }
+
+    LaunchedEffect(viewModel) {
+        viewModel.effects.collect { effect ->
+            when (effect) {
+                ImportEffect.OpenFilePicker -> documentPicker.launch(arrayOf("text/plain", "application/octet-stream"))
+                ImportEffect.NavigateBack -> onNavigateBack()
+            }
+        }
+    }
+    LaunchedEffect(viewModel) { viewModel.onScreenStarted() }
+
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    DeckImportScreen(state = state, onAction = viewModel::onAction)
+}
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)

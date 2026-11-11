@@ -27,6 +27,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -34,11 +35,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gimpel.fari.core.domain.model.DeckSummary
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.koin.compose.viewmodel.koinViewModel
 
 private val WarmBackground = Color(0xFFFAF8F5)
 private val Forest = Color(0xFF1B4332)
 private val MutedText = Color(0xFF5B655F)
 private val Outline = Color(0xFFE2DED9)
+
+@Composable
+fun LibraryRoute(onImport: () -> Unit) {
+    val viewModel: LibraryViewModel = koinViewModel()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    LibraryScreen(state = state, onImport = onImport, onAction = viewModel::onAction)
+}
 
 @Composable
 fun LibraryScreen(
