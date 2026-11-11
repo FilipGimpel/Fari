@@ -1,0 +1,94 @@
+package com.gimpel.fari.core.designsystem
+
+import androidx.compose.ui.graphics.Color
+
+internal val Forest = Color(0xFF1B4332)
+internal val Terracotta = Color(0xFFC85A32)
+internal val WarmBackground = Color(0xFFFAF8F5)
+internal val SurfaceWhite = Color(0xFFFFFFFF)
+internal val MutedText = Color(0xFF5B655F)
+internal val SubtleText = Color(0xFF8A948D)
+internal val Outline = Color(0xFFE2DED9)
+internal val ForestContainer = Color(0xFFE8F0EB)
+internal val PositiveContainer = Color(0xFFC8EEDB)
+internal val NeutralContainer = Color(0xFFF0EFEC)
+internal val TerracottaContainer = Color(0xFFF9D8CC)
+internal val TerracottaText = Color(0xFF8E3F25)
+internal val FeatureGreenContainer = Color(0xFFE8F5E9)
+internal val FeatureWarmContainer = Color(0xFFFBE9E7)
+
+internal val LightColors = androidx.compose.material3.lightColorScheme(
+    primary = Forest,
+    onPrimary = SurfaceWhite,
+    primaryContainer = ForestContainer,
+    onPrimaryContainer = Forest,
+    inversePrimary = Color(0xFFA5D0B3),
+    secondary = Terracotta,
+    onSecondary = SurfaceWhite,
+    secondaryContainer = TerracottaContainer,
+    onSecondaryContainer = TerracottaText,
+    tertiary = Color(0xFF53705F),
+    onTertiary = SurfaceWhite,
+    tertiaryContainer = Color(0xFFDCE9DF),
+    onTertiaryContainer = Color(0xFF203D2C),
+    background = WarmBackground,
+    onBackground = Color(0xFF262D29),
+    surface = SurfaceWhite,
+    onSurface = Color(0xFF262D29),
+    surfaceVariant = NeutralContainer,
+    onSurfaceVariant = MutedText,
+    outline = Outline,
+    outlineVariant = Color(0xFFC9D0CA),
+    error = Color(0xFFBA1A1A),
+    onError = SurfaceWhite,
+    errorContainer = Color(0xFFFFDAD6),
+    onErrorContainer = Color(0xFF410002),
+    inverseSurface = Color(0xFF2F3632),
+    inverseOnSurface = Color(0xFFF0F2EE),
+    surfaceTint = Forest,
+    surfaceDim = Color(0xFFE0E3DD),
+    surfaceBright = SurfaceWhite,
+    surfaceContainerLowest = SurfaceWhite,
+    surfaceContainerLow = Color(0xFFF4F6F1),
+    surfaceContainer = Color(0xFFEEF0EB),
+    surfaceContainerHigh = Color(0xFFE8EAE5),
+    surfaceContainerHighest = Color(0xFFE2E4DF),
+)
+
+internal val DarkColors = androidx.compose.material3.darkColorScheme(
+    primary = Color(0xFFA5D0B3),
+    onPrimary = Color(0xFF0D3825),
+    primaryContainer = Color(0xFF28523B),
+    onPrimaryContainer = Color(0xFFC1EBD0),
+    inversePrimary = Forest,
+    secondary = Color(0xFFFFB59B),
+    onSecondary = Color(0xFF5F1800),
+    secondaryContainer = Color(0xFF7E2E12),
+    onSecondaryContainer = Color(0xFFFFDBCE),
+    tertiary = Color(0xFFB9D1BE),
+    onTertiary = Color(0xFF243A2A),
+    tertiaryContainer = Color(0xFF3B5140),
+    onTertiaryContainer = Color(0xFFD5EDDA),
+    background = Color(0xFF141A16),
+    onBackground = Color(0xFFE1E4DE),
+    surface = Color(0xFF141A16),
+    onSurface = Color(0xFFE1E4DE),
+    surfaceVariant = Color(0xFF404943),
+    onSurfaceVariant = Color(0xFFC0C9C1),
+    outline = Color(0xFF8A938B),
+    outlineVariant = Color(0xFF404943),
+    error = Color(0xFFFFB4AB),
+    onError = Color(0xFF690005),
+    errorContainer = Color(0xFF93000A),
+    onErrorContainer = Color(0xFFFFDAD6),
+    inverseSurface = Color(0xFFE1E4DE),
+    inverseOnSurface = Color(0xFF2A312C),
+    surfaceTint = Color(0xFFA5D0B3),
+    surfaceDim = Color(0xFF141A16),
+    surfaceBright = Color(0xFF3A413C),
+    surfaceContainerLowest = Color(0xFF0F1511),
+    surfaceContainerLow = Color(0xFF1A211C),
+    surfaceContainer = Color(0xFF1E2520),
+    surfaceContainerHigh = Color(0xFF282F2A),
+    surfaceContainerHighest = Color(0xFF333A35),
+)

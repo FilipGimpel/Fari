@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
@@ -27,7 +26,6 @@ import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
@@ -47,16 +45,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.tooling.preview.Preview
-
-private val WarmBackground = Color(0xFFFAF8F5)
-private val Forest = Color(0xFF1B4332)
-private val Terracotta = Color(0xFFC85A32)
-private val MutedText = Color(0xFF5B655F)
+import com.gimpel.fari.core.designsystem.FariColors
+import com.gimpel.fari.core.designsystem.FariDimensions
+import com.gimpel.fari.core.designsystem.FariTheme
 
 /** Empty library screen shown before the user imports their first deck. */
 @Composable
@@ -68,23 +61,23 @@ fun EmptyStateScreen(
     onImportClick: () -> Unit = {},
 ) {
     Scaffold(
-        containerColor = WarmBackground,
+        containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0),
         topBar = {
             CenterAlignedTopAppBar(
                 title = {
-                    Text("Fari", color = Forest, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("Fari", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleLarge)
                 },
                 actions = {
                     IconButton(onClick = onAccountClick) {
-                        Icon(Icons.Outlined.AccountCircle, contentDescription = "Account", tint = Forest)
+                        Icon(Icons.Outlined.AccountCircle, contentDescription = "Account", tint = MaterialTheme.colorScheme.primary)
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = WarmBackground),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
         bottomBar = {
-            NavigationBar(containerColor = Color.White, tonalElevation = 0.dp) {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = FariDimensions.hairline) {
                 NavigationBarItem(
                     selected = true,
                     onClick = {},
@@ -115,75 +108,70 @@ fun EmptyStateScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 12.dp),
+                .padding(horizontal = FariDimensions.space20, vertical = FariDimensions.space12),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(FariDimensions.space16),
         ) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                shape = MaterialTheme.shapes.large,
+                elevation = CardDefaults.cardElevation(defaultElevation = FariDimensions.cardElevation),
             ) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(20.dp),
+                    modifier = Modifier.fillMaxWidth().padding(FariDimensions.space20),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    AudioHeroGraphic(Modifier.size(width = 176.dp, height = 132.dp))
-                    Spacer(Modifier.height(10.dp))
+                    AudioHeroGraphic(Modifier.size(width = FariDimensions.heroGraphicWidth, height = FariDimensions.heroGraphicHeight))
+                    Spacer(Modifier.height(FariDimensions.space10))
                     Text(
                         "Bring your cards to life",
-                        color = Forest,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.headlineLarge,
                         textAlign = TextAlign.Center,
-                        lineHeight = 30.sp,
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(FariDimensions.space8))
                     Text(
                         "Import your Anki sentences and listen to them anywhere.",
-                        color = MutedText,
-                        fontSize = 15.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyLarge,
                         textAlign = TextAlign.Center,
-                        lineHeight = 22.sp,
                     )
-                    Spacer(Modifier.height(20.dp))
+                    Spacer(Modifier.height(FariDimensions.space20))
                     Button(
                         onClick = onImportClick,
                         shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(containerColor = Forest, contentColor = Color.White),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Icon(Icons.Outlined.Description, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(9.dp))
-                        Text("Import from file", fontWeight = FontWeight.SemiBold)
+                        Icon(Icons.Outlined.Description, contentDescription = null, modifier = Modifier.size(FariDimensions.iconSmall))
+                        Spacer(Modifier.width(FariDimensions.space9))
+                        Text("Import from file", style = MaterialTheme.typography.labelLarge)
                     }
                     TextButton(onClick = onHelpClick) {
-                        Text("How do I export from Anki? →", color = Terracotta, fontWeight = FontWeight.Medium)
+                        Text("How do I export from Anki? →", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelLarge)
                     }
                     Text(
                         "Supports Anki text exports (.txt). Deck packages (.apkg) coming soon.",
-                        color = Color(0xFF8A948D),
-                        fontSize = 12.sp,
+                        color = FariColors.subtleText,
+                        style = MaterialTheme.typography.bodySmall,
                         textAlign = TextAlign.Center,
                     )
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(FariDimensions.space12), modifier = Modifier.fillMaxWidth()) {
                 FeatureCard(
                     modifier = Modifier.weight(1f),
                     icon = Icons.Outlined.Headphones,
                     title = "Eyes-Free Mode",
                     subtitle = "Audio prompts play automatically on your walks.",
-                    iconBackground = Color(0xFFE8F5E9),
+                    iconBackground = FariColors.featureGreenContainer,
                 )
                 FeatureCard(
                     modifier = Modifier.weight(1f),
                     icon = Icons.Outlined.Equalizer,
                     title = "Spaced Recall",
                     subtitle = "Tap earbud stems or screen to rate retention.",
-                    iconBackground = Color(0xFFFBE9E7),
+                    iconBackground = FariColors.featureWarmContainer,
                 )
             }
         }
@@ -200,32 +188,31 @@ private fun FeatureCard(
 ) {
     Card(
         modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        shape = MaterialTheme.shapes.medium,
+        elevation = CardDefaults.cardElevation(defaultElevation = FariDimensions.cardElevation),
     ) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Column(Modifier.fillMaxWidth().padding(FariDimensions.space14), verticalArrangement = Arrangement.spacedBy(FariDimensions.space9)) {
             Box(
-                modifier = Modifier.size(38.dp).clip(CircleShape).background(iconBackground),
+                modifier = Modifier.size(FariDimensions.cardIcon).clip(CircleShape).background(iconBackground),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(icon, contentDescription = null, tint = Forest, modifier = Modifier.size(21.dp))
+                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(FariDimensions.iconMedium))
             }
-            Text(title, color = Forest, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Text(subtitle, color = MutedText, fontSize = 12.sp, lineHeight = 17.sp)
+            Text(title, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
+            Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
 
 @Composable
 private fun navColors() = NavigationBarItemDefaults.colors(
-    selectedIconColor = Forest,
-    selectedTextColor = Forest,
-    indicatorColor = Color(0xFFE8F0EB),
-    unselectedIconColor = MutedText,
-    unselectedTextColor = MutedText,
-    disabledIconColor = MutedText.copy(alpha = 0.38f),
-    disabledTextColor = MutedText.copy(alpha = 0.38f),
+    selectedIconColor = MaterialTheme.colorScheme.primary,
+    selectedTextColor = MaterialTheme.colorScheme.primary,
+    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    disabledIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
+    disabledTextColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
 )
 
 @Composable
@@ -233,41 +220,41 @@ private fun AudioHeroGraphic(modifier: Modifier = Modifier) {
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Box(
             modifier = Modifier
-                .size(112.dp)
+                .size(FariDimensions.heroCircle)
                 .clip(CircleShape)
-                .background(Color(0xFFE8F0EB)),
+                .background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = Icons.Outlined.Headphones,
                 contentDescription = "Headphones",
-                tint = Forest,
-                modifier = Modifier.size(72.dp),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(FariDimensions.iconHero),
             )
         }
         Box(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .offset(x = (-23).dp, y = (-8).dp)
-                .size(52.dp)
+                .offset(x = FariDimensions.heroBadgeOffsetX, y = FariDimensions.heroBadgeOffsetY)
+                .size(FariDimensions.heroBadge)
                 .clip(CircleShape)
-                .background(Terracotta),
+                .background(MaterialTheme.colorScheme.secondary),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = Icons.Outlined.Mic,
                 contentDescription = "Microphone",
-                tint = Color.White,
-                modifier = Modifier.size(29.dp),
+                tint = MaterialTheme.colorScheme.onSecondary,
+                modifier = Modifier.size(FariDimensions.iconLarge),
             )
         }
     }
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFFFAF8F5, name = "Empty library")
+@Preview(showBackground = true, name = "Empty library")
 @Composable
 private fun EmptyStateScreenPreview() {
-    MaterialTheme {
+    FariTheme {
         EmptyStateScreen()
     }
 }

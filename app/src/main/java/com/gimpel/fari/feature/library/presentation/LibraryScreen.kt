@@ -11,18 +11,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -30,18 +28,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.gimpel.fari.core.domain.model.DeckSummary
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.viewmodel.koinViewModel
-
-private val WarmBackground = Color(0xFFFAF8F5)
-private val Forest = Color(0xFF1B4332)
-private val MutedText = Color(0xFF5B655F)
-private val Outline = Color(0xFFE2DED9)
+import com.gimpel.fari.core.designsystem.FariDimensions
 
 @Composable
 fun LibraryRoute(onImport: () -> Unit) {
@@ -67,16 +57,16 @@ fun LibraryScreen(
 @Composable
 private fun LoadingLibrary() {
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        CircularProgressIndicator(color = Forest)
+        CircularProgressIndicator()
     }
 }
 
 @Composable
 private fun LibraryError(message: String, onRetry: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("Library problem", color = Forest, fontWeight = FontWeight.Bold)
-        Text(message, color = MutedText, modifier = Modifier.padding(vertical = 12.dp))
-        Button(onClick = onRetry, shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = Forest)) {
+    Column(Modifier.fillMaxSize().padding(FariDimensions.space24), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("Library problem", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleLarge)
+        Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = FariDimensions.space12))
+        Button(onClick = onRetry, shape = CircleShape) {
             Text("Try again")
         }
     }
@@ -86,42 +76,40 @@ private fun LibraryError(message: String, onRetry: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 private fun ImportedLibraryScreen(decks: List<DeckSummary>, onImportMore: () -> Unit) {
     Scaffold(
-        containerColor = WarmBackground,
+        containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0),
         topBar = {
             CenterAlignedTopAppBar(
-                title = { Text("Fari", color = Forest, fontWeight = FontWeight.Bold) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = WarmBackground),
+                title = { Text("Fari", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleLarge) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
     ) { padding ->
         Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(FariDimensions.space20),
+            verticalArrangement = Arrangement.spacedBy(FariDimensions.space12),
         ) {
-            Text("Your library", color = Forest, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text("Your library", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.headlineLarge)
             decks.forEach { deck ->
                 Card(
-                    modifier = Modifier.fillMaxWidth().border(1.dp, Outline, RoundedCornerShape(16.dp)),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    modifier = Modifier.fillMaxWidth().border(FariDimensions.borderWidth, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.medium),
+                    shape = MaterialTheme.shapes.medium,
                 ) {
-                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(FariDimensions.space16), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(deck.name, color = Forest, fontWeight = FontWeight.SemiBold)
-                            Text("${deck.cardCount} cards", color = MutedText, fontSize = 13.sp)
+                            Text(deck.name, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
+                            Text("${deck.cardCount} cards", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
                         }
-                        Icon(Icons.Outlined.Check, contentDescription = "Imported", tint = Forest)
+                        Icon(Icons.Outlined.Check, contentDescription = "Imported", tint = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
             Button(
                 onClick = onImportMore,
-                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = FariDimensions.space6),
                 shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(containerColor = Forest),
             ) { Text("Import another file") }
-            Spacer(Modifier.padding(bottom = 12.dp))
+            Spacer(Modifier.padding(bottom = FariDimensions.space12))
         }
     }
 }

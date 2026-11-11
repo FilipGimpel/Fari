@@ -19,14 +19,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
@@ -47,23 +45,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gimpel.fari.core.domain.model.DeckImportSelection
 import com.gimpel.fari.core.domain.model.ImportDeck
 import com.gimpel.fari.core.domain.model.ImportNote
+import com.gimpel.fari.core.designsystem.FariColors
+import com.gimpel.fari.core.designsystem.FariDimensions
+import com.gimpel.fari.core.designsystem.FariTheme
 import org.koin.compose.viewmodel.koinViewModel
-
-private val WarmBackground = Color(0xFFFAF8F5)
-private val Forest = Color(0xFF1B4332)
-private val Terracotta = Color(0xFFC85A32)
-private val MutedText = Color(0xFF5B655F)
-private val Outline = Color(0xFFE2DED9)
 
 @Composable
 fun DeckImportRoute(onNavigateBack: () -> Unit) {
@@ -100,68 +91,66 @@ fun DeckImportScreen(
     val skippedCount = state.skippedCount
 
     Scaffold(
-        containerColor = WarmBackground,
+        containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0),
         topBar = {
             CenterAlignedTopAppBar(
-                title = { Text("Decks & Rules", color = Forest, fontWeight = FontWeight.Bold) },
+                title = { Text("Decks & Rules", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = {
                     IconButton(onClick = { onAction(ImportAction.RequestCancel) }) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Cancel import", tint = Forest)
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Cancel import", tint = MaterialTheme.colorScheme.primary)
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = WarmBackground),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
         bottomBar = {
             Column(
                 Modifier.fillMaxWidth()
-                    .background(WarmBackground)
+                    .background(MaterialTheme.colorScheme.surface)
                     .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(horizontal = FariDimensions.space16, vertical = FariDimensions.space12),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(FariDimensions.space12)
             ) {
                 Button(
                     onClick = { onAction(ImportAction.ConfirmImport) },
                     enabled = filteredCount > 0 && !state.isSaving,
-                    modifier = Modifier.fillMaxWidth().height(58.dp),
+                    modifier = Modifier.fillMaxWidth().height(FariDimensions.importButtonHeight),
                     shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(containerColor = Forest, contentColor = Color.White),
                 ) {
                     if (state.isSaving) {
-                        CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+                        CircularProgressIndicator(Modifier.size(FariDimensions.iconSmall), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = FariDimensions.space2)
                     } else {
-                        Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Import $filteredCount filtered sentences", fontWeight = FontWeight.SemiBold)
+                        Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(FariDimensions.iconSmall))
+                        Spacer(Modifier.width(FariDimensions.space8))
+                        Text("Import $filteredCount filtered sentences", style = MaterialTheme.typography.labelLarge)
                         if (skippedCount > 0) {
-                            Spacer(Modifier.width(8.dp))
+                            Spacer(Modifier.width(FariDimensions.space8))
                             Text(
                                 "$skippedCount skipped",
-                                modifier = Modifier.clip(CircleShape).background(Color.White.copy(alpha = .18f)).padding(horizontal = 9.dp, vertical = 5.dp),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.onPrimary.copy(alpha = .18f)).padding(horizontal = FariDimensions.space9, vertical = FariDimensions.space5),
+                                style = MaterialTheme.typography.labelSmall,
                             )
                         }
                     }
                 }
                 TextButton(
                     enabled = !state.isSaving,
-                    modifier = Modifier.fillMaxWidth().height(58.dp).padding(),
+                    modifier = Modifier.fillMaxWidth().height(FariDimensions.importButtonHeight),
                     onClick = { onAction(ImportAction.RequestCancel) },
-                ) { Text("Cancel and pick another file", color = MutedText, fontSize = 13.sp) }
+                ) { Text("Cancel and pick another file", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium) }
             }
         },
     ) { padding ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = FariDimensions.space16, vertical = FariDimensions.space12),
+            verticalArrangement = Arrangement.spacedBy(FariDimensions.space10),
         ) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("${state.decks.size} decks", color = Forest, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth().padding(horizontal = FariDimensions.space2, vertical = FariDimensions.space2), verticalAlignment = Alignment.CenterVertically) {
+                Text("${state.decks.size} decks", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.weight(1f))
-                Text("${state.enabledDeckCount} of ${state.decks.size} enabled", color = MutedText, fontSize = 13.sp)
+                Text("${state.enabledDeckCount} of ${state.decks.size} enabled", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
             }
             state.decks.forEach { selection ->
                 DeckChoiceCard(
@@ -187,15 +176,15 @@ fun DeckImportScreen(
     if (state.showCancelConfirmation) {
         AlertDialog(
             onDismissRequest = { onAction(ImportAction.DismissCancel) },
-            title = { Text("Cancel this import?", color = Forest) },
-            text = { Text("Your deck choices will be discarded. Nothing has been saved yet.", color = MutedText) },
+            title = { Text("Cancel this import?", color = MaterialTheme.colorScheme.primary) },
+            text = { Text("Your deck choices will be discarded. Nothing has been saved yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) },
             confirmButton = {
                 TextButton(onClick = { onAction(ImportAction.ConfirmCancel) }) {
-                    Text("Pick another file", color = Terracotta)
+                    Text("Pick another file", color = MaterialTheme.colorScheme.secondary)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { onAction(ImportAction.DismissCancel) }) { Text("Keep importing", color = Forest) }
+                TextButton(onClick = { onAction(ImportAction.DismissCancel) }) { Text("Keep importing", color = MaterialTheme.colorScheme.primary) }
             },
         )
     }
@@ -203,14 +192,14 @@ fun DeckImportScreen(
     state.errorMessage?.let { message ->
         AlertDialog(
             onDismissRequest = { onAction(ImportAction.DismissError) },
-            title = { Text("Import problem", color = Forest) },
-            text = { Text(message, color = MutedText) },
-            confirmButton = { TextButton(onClick = { onAction(ImportAction.DismissError) }) { Text("OK", color = Forest) } },
+            title = { Text("Import problem", color = MaterialTheme.colorScheme.primary) },
+            text = { Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+            confirmButton = { TextButton(onClick = { onAction(ImportAction.DismissError) }) { Text("OK", color = MaterialTheme.colorScheme.primary) } },
         )
     }
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFFFAF8F5, name = "Deck import")
+@Preview(showBackground = true, name = "Deck import")
 @Composable
 private fun DeckImportScreenPreview() {
     val italianNotes = listOf(
@@ -248,7 +237,7 @@ private fun DeckImportScreenPreview() {
         ),
     )
 
-    MaterialTheme {
+    FariTheme {
         DeckImportScreen(state = state, onAction = {})
     }
 }
@@ -261,27 +250,27 @@ private fun TagRulesDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Tags in ${selection.deck.name}", color = Forest) },
+        title = { Text("Tags in ${selection.deck.name}", color = MaterialTheme.colorScheme.primary) },
         text = {
             if (selection.deck.tagCounts.isEmpty()) {
-                Text("This deck has no tags.", color = MutedText)
+                Text("This deck has no tags.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
-                Column(Modifier.height(300.dp).verticalScroll(rememberScrollState())) {
-                    Text("Exclude notes with selected tags", color = MutedText, fontSize = 13.sp)
-                    Spacer(Modifier.height(8.dp))
+                Column(Modifier.height(FariDimensions.dialogContentHeight).verticalScroll(rememberScrollState())) {
+                    Text("Exclude notes with selected tags", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                    Spacer(Modifier.height(FariDimensions.space8))
                     selection.deck.tagCounts.forEach { (tag, count) ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(
                                 checked = tag in selection.excludedTags,
                                 onCheckedChange = { onTagExcluded(tag, it) },
                             )
-                            Text("#$tag ($count)", color = MutedText)
+                            Text("#$tag ($count)", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done", color = Forest) } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Done", color = MaterialTheme.colorScheme.primary) } },
     )
 }
 
@@ -295,46 +284,43 @@ private fun DeckChoiceCard(
     val enabled = selection.enabled
     val importedCount = selection.selectedNotes.size
     Card(
-        modifier = Modifier.fillMaxWidth().alpha(if (enabled) 1f else .55f).border(1.dp, Outline, RoundedCornerShape(12.dp)),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        modifier = Modifier.fillMaxWidth().alpha(if (enabled) 1f else .55f).border(FariDimensions.borderWidth, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.small),
+        shape = MaterialTheme.shapes.small,
+        elevation = CardDefaults.cardElevation(defaultElevation = FariDimensions.hairline),
     ) {
-        Column(Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
+        Column(Modifier.padding(horizontal = FariDimensions.space10, vertical = FariDimensions.space7)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = enabled, onCheckedChange = onEnabledChange)
                 Text(
                     deck.name,
                     modifier = Modifier.weight(1f),
-                    color = if (enabled) Color(0xFF262D29) else MutedText,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 14.sp,
+                    color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.titleSmall,
                 )
                 Text(
                     if (enabled && importedCount != deck.notes.size) "$importedCount / ${deck.notes.size} cards" else if (enabled) "${deck.notes.size} cards" else "Excluded (${deck.notes.size} cards)",
-                    modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(if (enabled) Color(0xFFC8EEDB) else Color(0xFFF0EFEC)).padding(horizontal = 10.dp, vertical = 5.dp),
-                    color = if (enabled) Forest else MutedText,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clip(CircleShape).background(if (enabled) FariColors.positiveContainer else MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = FariDimensions.space10, vertical = FariDimensions.space5),
+                    color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelMedium,
                 )
             }
             if (enabled) {
                 Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 42.dp),
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = FariDimensions.space32 + FariDimensions.space10),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(if (selection.excludedTags.isEmpty()) "All tags enabled" else "Filtered:", color = MutedText, fontSize = 11.sp)
-                    Spacer(Modifier.width(6.dp))
+                    Text(if (selection.excludedTags.isEmpty()) "All tags enabled" else "Filtered:", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                    Spacer(Modifier.width(FariDimensions.space6))
                     selection.excludedTags.forEach { tag ->
                         TagPill("#$tag")
-                        Spacer(Modifier.width(4.dp))
+                        Spacer(Modifier.width(FariDimensions.space4))
                     }
-                    TextButton(onClick = onCustomize, modifier = Modifier.height(32.dp)) {
-                        Text("Customize", color = Forest, fontSize = 11.sp, textDecoration = TextDecoration.Underline)
+                    TextButton(onClick = onCustomize, modifier = Modifier.height(FariDimensions.compactButtonHeight)) {
+                        Text("Customize", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, textDecoration = TextDecoration.Underline)
                     }
                 }
             } else {
-                Text("Deck disabled for this import session", modifier = Modifier.padding(start = 52.dp, bottom = 3.dp), color = MutedText, fontSize = 11.sp)
+                Text("Deck disabled for this import session", modifier = Modifier.padding(start = FariDimensions.deckDescriptionIndent, bottom = FariDimensions.space3), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
             }
         }
     }
@@ -344,10 +330,10 @@ private fun DeckChoiceCard(
 private fun TagPill(label: String) {
     Text(
         label,
-        modifier = Modifier.clip(CircleShape).background(Color(0xFFF9D8CC)).padding(horizontal = 8.dp, vertical = 3.dp),
-        color = Color(0xFF8E3F25),
+        modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer).padding(horizontal = FariDimensions.space8, vertical = FariDimensions.space3),
+        color = MaterialTheme.colorScheme.onSecondaryContainer,
         textDecoration = TextDecoration.LineThrough,
-        fontSize = 10.sp,
+        style = MaterialTheme.typography.labelSmall,
     )
 }
 
