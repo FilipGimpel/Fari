@@ -1,5 +1,6 @@
 package com.gimpel.fari.feature.deckimport.presentation
 
+import android.content.res.Configuration
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -199,49 +200,6 @@ fun DeckImportScreen(
     }
 }
 
-@Preview(showBackground = true, name = "Deck import")
-@Composable
-private fun DeckImportScreenPreview() {
-    val italianNotes = listOf(
-        ImportNote(listOf("Buongiorno", "Good morning"), setOf("greetings", "beginner"), "Basic", "1"),
-        ImportNote(listOf("Come stai?", "How are you?"), setOf("greetings", "conversation"), "Basic", "2"),
-        ImportNote(listOf("Vorrei un caffè.", "I would like a coffee."), setOf("travel", "beginner"), "Basic", "3"),
-        ImportNote(listOf("Dov'è la stazione?", "Where is the station?"), setOf("travel"), "Basic", "4"),
-    )
-    val state = ImportUiState(
-        decks = listOf(
-            DeckImportSelection(
-                deck = ImportDeck("Italian — Everyday phrases", italianNotes),
-                excludedTags = setOf("travel"),
-            ),
-            DeckImportSelection(
-                deck = ImportDeck(
-                    "Italian — Food & cafés",
-                    listOf(
-                        ImportNote(listOf("Il conto, per favore.", "The bill, please."), setOf("restaurant", "beginner"), "Basic", "5"),
-                        ImportNote(listOf(" senza zucchero", "without sugar"), setOf("restaurant", "advanced"), "Basic", "6"),
-                        ImportNote(listOf("un tavolo per due", "a table for two"), setOf("restaurant", "travel"), "Basic", "7"),
-                    ),
-                ),
-            ),
-            DeckImportSelection(
-                deck = ImportDeck(
-                    "Italian — Verb forms",
-                    listOf(
-                        ImportNote(listOf("andare", "to go"), setOf("verbs", "advanced"), "Basic", "8"),
-                        ImportNote(listOf("sono andato", "I went"), setOf("verbs", "past tense"), "Basic", "9"),
-                    ),
-                ),
-                enabled = false,
-            ),
-        ),
-    )
-
-    FariTheme {
-        DeckImportScreen(state = state, onAction = {})
-    }
-}
-
 @Composable
 private fun TagRulesDialog(
     selection: DeckImportSelection,
@@ -286,7 +244,7 @@ private fun DeckChoiceCard(
     Card(
         modifier = Modifier.fillMaxWidth().alpha(if (enabled) 1f else .55f).border(FariDimensions.borderWidth, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.small),
         shape = MaterialTheme.shapes.small,
-        elevation = CardDefaults.cardElevation(defaultElevation = FariDimensions.hairline),
+        elevation = CardDefaults.cardElevation(defaultElevation = FariDimensions.cardElevation),
     ) {
         Column(Modifier.padding(horizontal = FariDimensions.space10, vertical = FariDimensions.space7)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -337,3 +295,83 @@ private fun TagPill(label: String) {
     )
 }
 
+@Preview(showBackground = true, name = "Deck import")
+@Composable
+private fun DeckImportScreenPreview() {
+    DeckImportPreviewContent(ImportUiState(decks = previewImportSelections()), darkTheme = false)
+}
+
+@Preview(showBackground = true, name = "Deck import · Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun DeckImportScreenDarkPreview() {
+    DeckImportPreviewContent(ImportUiState(decks = previewImportSelections()), darkTheme = true)
+}
+
+@Preview(showBackground = true, name = "Import · Cancel confirmation")
+@Composable
+private fun ImportCancelConfirmationPreview() {
+    DeckImportPreviewContent(
+        ImportUiState(decks = previewImportSelections(), showCancelConfirmation = true),
+        darkTheme = false,
+    )
+}
+
+@Preview(showBackground = true, name = "Import · Tag rules")
+@Composable
+private fun ImportTagRulesPreview() {
+    DeckImportPreviewContent(
+        ImportUiState(decks = previewImportSelections(), editingTagRulesFor = "Italian — Everyday phrases"),
+        darkTheme = false,
+    )
+}
+
+@Preview(showBackground = true, name = "Import · Error dialog · Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun ImportErrorDialogPreview() {
+    DeckImportPreviewContent(
+        ImportUiState(decks = previewImportSelections(), errorMessage = "The selected file could not be read."),
+        darkTheme = true,
+    )
+}
+
+@Composable
+private fun DeckImportPreviewContent(state: ImportUiState, darkTheme: Boolean) {
+    FariTheme(darkTheme = darkTheme) {
+        DeckImportScreen(state = state, onAction = {})
+    }
+}
+
+private fun previewImportSelections(): List<DeckImportSelection> {
+    val italianNotes = listOf(
+        ImportNote(listOf("Buongiorno", "Good morning"), setOf("greetings", "beginner"), "Basic", "1"),
+        ImportNote(listOf("Come stai?", "How are you?"), setOf("greetings", "conversation"), "Basic", "2"),
+        ImportNote(listOf("Vorrei un caffè.", "I would like a coffee."), setOf("travel", "beginner"), "Basic", "3"),
+        ImportNote(listOf("Dov'è la stazione?", "Where is the station?"), setOf("travel"), "Basic", "4"),
+    )
+    return listOf(
+        DeckImportSelection(
+            deck = ImportDeck("Italian — Everyday phrases", italianNotes),
+            excludedTags = setOf("travel"),
+        ),
+        DeckImportSelection(
+            deck = ImportDeck(
+                "Italian — Food & cafés",
+                listOf(
+                    ImportNote(listOf("Il conto, per favore.", "The bill, please."), setOf("restaurant", "beginner"), "Basic", "5"),
+                    ImportNote(listOf("senza zucchero", "without sugar"), setOf("restaurant", "advanced"), "Basic", "6"),
+                    ImportNote(listOf("un tavolo per due", "a table for two"), setOf("restaurant", "travel"), "Basic", "7"),
+                ),
+            ),
+        ),
+        DeckImportSelection(
+            deck = ImportDeck(
+                "Italian — Verb forms",
+                listOf(
+                    ImportNote(listOf("andare", "to go"), setOf("verbs", "advanced"), "Basic", "8"),
+                    ImportNote(listOf("sono andato", "I went"), setOf("verbs", "past tense"), "Basic", "9"),
+                ),
+            ),
+            enabled = false,
+        ),
+    )
+}

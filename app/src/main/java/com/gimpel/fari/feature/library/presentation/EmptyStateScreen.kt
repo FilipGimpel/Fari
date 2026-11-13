@@ -1,5 +1,6 @@
 package com.gimpel.fari.feature.library.presentation
 
+import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -254,7 +255,12 @@ private fun AudioHeroGraphic(modifier: Modifier = Modifier) {
 @Preview(showBackground = true, name = "Empty library")
 @Composable
 private fun EmptyStateScreenPreview() {
-    FariTheme {
-        EmptyStateScreen()
-    }
+    FariTheme(darkTheme = false) { EmptyStateScreen() }
 }
+
+@Preview(showBackground = true, name = "Empty library · Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun EmptyStateScreenDarkPreview() {
+    FariTheme(darkTheme = true) { EmptyStateScreen() }
+}
+

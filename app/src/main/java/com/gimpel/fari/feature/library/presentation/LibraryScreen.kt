@@ -1,5 +1,6 @@
 package com.gimpel.fari.feature.library.presentation
 
+import android.content.res.Configuration
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -28,10 +30,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import com.gimpel.fari.core.domain.model.DeckSummary
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.viewmodel.koinViewModel
 import com.gimpel.fari.core.designsystem.FariDimensions
+import com.gimpel.fari.core.designsystem.FariTheme
 
 @Composable
 fun LibraryRoute(onImport: () -> Unit) {
@@ -39,7 +44,6 @@ fun LibraryRoute(onImport: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LibraryScreen(state = state, onImport = onImport, onAction = viewModel::onAction)
 }
-
 @Composable
 fun LibraryScreen(
     state: LibraryUiState,
@@ -111,5 +115,53 @@ private fun ImportedLibraryScreen(decks: List<DeckSummary>, onImportMore: () -> 
             ) { Text("Import another file") }
             Spacer(Modifier.padding(bottom = FariDimensions.space12))
         }
+    }
+}
+
+@Preview(showBackground = true, name = "Imported library")
+@Composable
+private fun LibraryScreenPreview() {
+    LibraryPreviewContent(darkTheme = false)
+}
+
+@Preview(showBackground = true, name = "Imported library · Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun LibraryScreenDarkPreview() {
+    LibraryPreviewContent(darkTheme = true)
+}
+
+@Preview(showBackground = true, name = "Library loading")
+@Composable
+private fun LibraryLoadingPreview() {
+    FariTheme { LibraryScreen(state = LibraryUiState(), onImport = {}, onAction = {}) }
+}
+
+@Preview(showBackground = true, name = "Library error · Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun LibraryErrorPreview() {
+    FariTheme(darkTheme = true) {
+        LibraryScreen(
+            state = LibraryUiState(isLoading = false, errorMessage = "The library could not be loaded."),
+            onImport = {},
+            onAction = {},
+        )
+    }
+}
+
+@Composable
+private fun LibraryPreviewContent(darkTheme: Boolean) {
+    FariTheme(darkTheme = darkTheme) {
+        LibraryScreen(
+            state = LibraryUiState(
+                isLoading = false,
+                decks = listOf(
+                    DeckSummary("Italian — Everyday phrases", cardCount = 128),
+                    DeckSummary("Italian — Food & cafés", cardCount = 76),
+                    DeckSummary("Japanese — First conversations", cardCount = 214),
+                ),
+            ),
+            onImport = {},
+            onAction = {},
+        )
     }
 }
