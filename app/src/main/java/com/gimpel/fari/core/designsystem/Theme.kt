@@ -30,6 +30,8 @@ data class FariExtraColors(
     val positiveContainer: Color,
     val featureGreenContainer: Color,
     val featureWarmContainer: Color,
+    val filteredTagContainer: Color,
+    val filteredTagContent: Color,
 )
 
 private val LightFariExtraColors = FariExtraColors(
@@ -37,6 +39,8 @@ private val LightFariExtraColors = FariExtraColors(
     positiveContainer = PositiveContainer,
     featureGreenContainer = FeatureGreenContainer,
     featureWarmContainer = FeatureWarmContainer,
+    filteredTagContainer = Color(0xFFF3E8D3),
+    filteredTagContent = Color(0xFF7A5A1D),
 )
 
 private val DarkFariExtraColors = FariExtraColors(
@@ -44,6 +48,8 @@ private val DarkFariExtraColors = FariExtraColors(
     positiveContainer = Color(0xFF244B35),
     featureGreenContainer = Color(0xFF254532),
     featureWarmContainer = Color(0xFF4D3029),
+    filteredTagContainer = Color(0xFF3A3325),
+    filteredTagContent = Color(0xFFE7C98A),
 )
 
 private val LocalFariExtraColors = staticCompositionLocalOf { LightFariExtraColors }
@@ -57,4 +63,8 @@ object FariColors {
         @Composable @ReadOnlyComposable get() = LocalFariExtraColors.current.featureGreenContainer
     val featureWarmContainer: Color
         @Composable @ReadOnlyComposable get() = LocalFariExtraColors.current.featureWarmContainer
+    val filteredTagContainer: Color
+        @Composable @ReadOnlyComposable get() = LocalFariExtraColors.current.filteredTagContainer
+    val filteredTagContent: Color
+        @Composable @ReadOnlyComposable get() = LocalFariExtraColors.current.filteredTagContent
 }

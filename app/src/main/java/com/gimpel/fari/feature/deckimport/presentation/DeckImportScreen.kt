@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -46,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -241,6 +243,8 @@ private fun DeckChoiceCard(
     val deck = selection.deck
     val enabled = selection.enabled
     val importedCount = selection.selectedNotes.size
+    val frontLanguage = detectLanguage(deck.notes.mapNotNull { it.fields.getOrNull(0) })
+    val backLanguage = detectLanguage(deck.notes.mapNotNull { it.fields.getOrNull(1) })
     Card(
         modifier = Modifier.fillMaxWidth().alpha(if (enabled) 1f else .55f).border(FariDimensions.borderWidth, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.small),
         shape = MaterialTheme.shapes.small,
@@ -264,18 +268,53 @@ private fun DeckChoiceCard(
                 )
             }
             if (enabled) {
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = FariDimensions.space32 + FariDimensions.space10),
-                    verticalAlignment = Alignment.CenterVertically,
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding( top = FariDimensions.space8),
+                    verticalArrangement = Arrangement.spacedBy(FariDimensions.space8),
                 ) {
-                    Text(if (selection.excludedTags.isEmpty()) "All tags enabled" else "Filtered:", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
-                    Spacer(Modifier.width(FariDimensions.space6))
-                    selection.excludedTags.forEach { tag ->
-                        TagPill("#$tag")
-                        Spacer(Modifier.width(FariDimensions.space4))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(FariDimensions.space8),
+                        horizontalArrangement = Arrangement.spacedBy(FariDimensions.space8),
+                    ) {
+                        LanguageTile("FRONT (SIDE 1)", frontLanguage, Modifier.weight(1f), MaterialTheme.colorScheme.primary)
+                        LanguageTile("BACK (SIDE 2)", backLanguage, Modifier.weight(1f), MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    TextButton(onClick = onCustomize, modifier = Modifier.height(FariDimensions.compactButtonHeight)) {
-                        Text("Customize", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, textDecoration = TextDecoration.Underline)
+                    if (selection.excludedTags.isEmpty()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = FariDimensions.space10, vertical = FariDimensions.space6),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("✓", color = FariColors.positiveContainer, style = MaterialTheme.typography.titleMedium)
+                            Spacer(Modifier.width(FariDimensions.space8))
+                            Text("All tags included", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleSmall)
+                            TextButton(onClick = onCustomize, modifier = Modifier.height(FariDimensions.compactButtonHeight)) {
+                                Icon(Icons.Outlined.Tune, contentDescription = null, modifier = Modifier.size(FariDimensions.iconSmall))
+                                Spacer(Modifier.width(FariDimensions.space4))
+                                Text("Configure", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                    } else {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(FariDimensions.space10),
+                            verticalArrangement = Arrangement.spacedBy(FariDimensions.space6),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("⊘", color = FariColors.filteredTagContent, style = MaterialTheme.typography.titleMedium)
+                                Spacer(Modifier.width(FariDimensions.space8))
+                                Text("${selection.excludedTags.size} tags filtered out", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleSmall)
+                                TextButton(onClick = onCustomize, modifier = Modifier.height(FariDimensions.compactButtonHeight)) {
+                                    Icon(Icons.Outlined.Tune, contentDescription = null, modifier = Modifier.size(FariDimensions.iconSmall))
+                                    Spacer(Modifier.width(FariDimensions.space4))
+                                    Text("Configure", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(FariDimensions.space6),
+                            ) {
+                                selection.excludedTags.sorted().forEach { tag -> TagPill(tag) }
+                            }
+                        }
                     }
                 }
             } else {
@@ -286,14 +325,54 @@ private fun DeckChoiceCard(
 }
 
 @Composable
-private fun TagPill(label: String) {
-    Text(
-        label,
-        modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer).padding(horizontal = FariDimensions.space8, vertical = FariDimensions.space3),
-        color = MaterialTheme.colorScheme.onSecondaryContainer,
-        textDecoration = TextDecoration.LineThrough,
-        style = MaterialTheme.typography.labelSmall,
-    )
+private fun LanguageTile(title: String, language: DetectedLanguage, modifier: Modifier, titleColor: Color) {
+    Column(
+        modifier = modifier.clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surface).padding(horizontal = FariDimensions.space10, vertical = FariDimensions.space8),
+        verticalArrangement = Arrangement.spacedBy(FariDimensions.space6),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            //Text("●", color = titleColor, style = MaterialTheme.typography.labelSmall)
+            Spacer(Modifier.width(FariDimensions.space6))
+            Text(title, modifier = Modifier.weight(1f), color = titleColor, style = MaterialTheme.typography.labelLarge)
+            Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleMedium)
+        }
+        Text("${language.flag}  ${language.name}", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+private data class DetectedLanguage(val name: String, val flag: String)
+
+private fun detectLanguage(samples: List<String>): DetectedLanguage {
+    val text = " ${samples.joinToString(" ").lowercase().replace(Regex("[^\\p{L}]+"), " ")} "
+    val italianWords = listOf(" il ", " lo ", " la ", " gli ", " che ", " per ", " sono ", " una ", " come ", " buongiorno ", " caffè ")
+    val englishWords = listOf(" the ", " a ", " an ", " and ", " is ", " are ", " to ", " of ", " you ", " with ", " good ", " morning ")
+    val latinWords = listOf(" et ", " est ", " sunt ", " non ", " quod ", " qui ", " cum ", " in ", " ad ", " lingua ", " amicus ")
+    val italian = italianWords.sumOf { Regex(Regex.escape(it)).findAll(text).count() } + Regex("[àèéìòù]").findAll(text).count() * 2
+    val english = englishWords.sumOf { Regex(Regex.escape(it)).findAll(text).count() }
+    val latin = latinWords.sumOf { Regex(Regex.escape(it)).findAll(text).count() }
+    return when {
+        latin > italian && latin > english && latin > 0 -> DetectedLanguage("Latin", "🏛️")
+        italian > english && italian > 0 -> DetectedLanguage("Italian", "🇮🇹")
+        english > 0 -> DetectedLanguage("English", "🇬🇧")
+        else -> DetectedLanguage("Unknown", "🌐")
+    }
+}
+
+@Composable
+private fun TagPill(tag: String) {
+    Row(
+        modifier = Modifier.clip(CircleShape).background(FariColors.filteredTagContainer).padding(horizontal = FariDimensions.space8, vertical = FariDimensions.space3),
+        horizontalArrangement = Arrangement.spacedBy(FariDimensions.space4),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("⊖", color = FariColors.filteredTagContent, style = MaterialTheme.typography.labelSmall)
+        Text(
+            "#$tag",
+            color = FariColors.filteredTagContent,
+            textDecoration = TextDecoration.LineThrough,
+            style = MaterialTheme.typography.labelSmall,
+        )
+    }
 }
 
 @Preview(showBackground = true, name = "Deck import")
