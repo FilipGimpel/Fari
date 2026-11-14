@@ -244,6 +244,7 @@ private fun DeckChoiceCard(
     Card(
         modifier = Modifier.fillMaxWidth().alpha(if (enabled) 1f else .55f).border(FariDimensions.borderWidth, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.small),
         shape = MaterialTheme.shapes.small,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         elevation = CardDefaults.cardElevation(defaultElevation = FariDimensions.cardElevation),
     ) {
         Column(Modifier.padding(horizontal = FariDimensions.space10, vertical = FariDimensions.space7)) {

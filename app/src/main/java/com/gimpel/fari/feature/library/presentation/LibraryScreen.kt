@@ -98,6 +98,8 @@ private fun ImportedLibraryScreen(decks: List<DeckSummary>, onImportMore: () -> 
                 Card(
                     modifier = Modifier.fillMaxWidth().border(FariDimensions.borderWidth, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.medium),
                     shape = MaterialTheme.shapes.medium,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    elevation = CardDefaults.cardElevation(defaultElevation = FariDimensions.cardElevation),
                 ) {
                     Row(Modifier.fillMaxWidth().padding(FariDimensions.space16), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {

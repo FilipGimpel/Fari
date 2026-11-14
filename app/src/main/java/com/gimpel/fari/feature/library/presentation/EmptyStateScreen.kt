@@ -116,6 +116,7 @@ fun EmptyStateScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                 elevation = CardDefaults.cardElevation(defaultElevation = FariDimensions.cardElevation),
             ) {
                 Column(
@@ -190,6 +191,7 @@ private fun FeatureCard(
     Card(
         modifier = modifier,
         shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         elevation = CardDefaults.cardElevation(defaultElevation = FariDimensions.cardElevation),
     ) {
         Column(Modifier.fillMaxWidth().padding(FariDimensions.space14), verticalArrangement = Arrangement.spacedBy(FariDimensions.space9)) {

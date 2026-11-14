@@ -20,7 +20,7 @@ object FariDimensions {
     val space24 = 24.dp
     val space32 = 32.dp
     val borderWidth = 1.dp
-    val cardElevation = 2.dp
+    val cardElevation = 4.dp
     val hairline = 0.dp
     val deckDescriptionIndent = 52.dp
     val heroBadgeOffsetX = (-23).dp
