@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -33,13 +36,17 @@ import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -168,7 +175,7 @@ fun DeckImportScreen(
     state.editingTagRulesFor?.let { deckName ->
         val selection = state.decks.firstOrNull { it.deck.name == deckName }
         if (selection != null) {
-            TagRulesDialog(
+            TagSelectionSheet(
                 selection = selection,
                 onTagExcluded = { tag, excluded -> onAction(ImportAction.SetTagExcluded(deckName, tag, excluded)) },
                 onDismiss = { onAction(ImportAction.EditTagRules(null)) },
@@ -202,36 +209,78 @@ fun DeckImportScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun TagRulesDialog(
+private fun TagSelectionSheet(
     selection: DeckImportSelection,
     onTagExcluded: (tag: String, excluded: Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = { Text("Tags in ${selection.deck.name}", color = MaterialTheme.colorScheme.primary) },
-        text = {
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = FariDimensions.space16).padding(bottom = FariDimensions.space16),
+            verticalArrangement = Arrangement.spacedBy(FariDimensions.space12),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Tags in ${selection.deck.name}", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleLarge)
+                    Text("Tap a tag to include or exclude its cards.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                }
+                TextButton(onClick = onDismiss) { Text("Done", color = MaterialTheme.colorScheme.primary) }
+            }
+            if (selection.deck.tagCounts.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(FariDimensions.space8)) {
+                    TextButton(
+                        onClick = { selection.deck.tagCounts.keys.forEach { tag -> onTagExcluded(tag, false) } },
+                        enabled = selection.deck.tagCounts.keys.any { it in selection.excludedTags },
+                    ) { Text("Select all") }
+                    TextButton(
+                        onClick = { selection.deck.tagCounts.keys.forEach { tag -> onTagExcluded(tag, true) } },
+                        enabled = selection.deck.tagCounts.keys.any { it !in selection.excludedTags },
+                    ) { Text("Deselect all") }
+                }
+            }
             if (selection.deck.tagCounts.isEmpty()) {
-                Text("This deck has no tags.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("This deck has no tags.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = FariDimensions.space16))
             } else {
-                Column(Modifier.height(FariDimensions.dialogContentHeight).verticalScroll(rememberScrollState())) {
-                    Text("Exclude notes with selected tags", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-                    Spacer(Modifier.height(FariDimensions.space8))
-                    selection.deck.tagCounts.forEach { (tag, count) ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(
-                                checked = tag in selection.excludedTags,
-                                onCheckedChange = { onTagExcluded(tag, it) },
+                Column(Modifier.fillMaxWidth().heightIn(max = FariDimensions.tagSheetMaxHeight).verticalScroll(rememberScrollState())) {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(FariDimensions.space8),
+                        verticalArrangement = Arrangement.spacedBy(FariDimensions.space8),
+                    ) {
+                        selection.deck.tagCounts.forEach { (tag, count) ->
+                            val selected = tag !in selection.excludedTags
+                            FilterChip(
+                                selected = selected,
+                                onClick = { onTagExcluded(tag, selected) },
+                                label = {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FariDimensions.space8)) {
+                                        Text("#$tag")
+                                        Text("· $count", color = if (selected) MaterialTheme.colorScheme.onPrimary.copy(alpha = .72f) else MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                },
+                                leadingIcon = {
+                                    Text(if (selected) "✓" else "+", style = MaterialTheme.typography.titleSmall)
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                                    selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    labelColor = MaterialTheme.colorScheme.onSurface,
+                                    iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                ),
                             )
-                            Text("#$tag ($count)", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done", color = MaterialTheme.colorScheme.primary) } },
-    )
+        }
+    }
 }
 
 @Composable
@@ -276,8 +325,8 @@ private fun DeckChoiceCard(
                         modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(FariDimensions.space8),
                         horizontalArrangement = Arrangement.spacedBy(FariDimensions.space8),
                     ) {
-                        LanguageTile("FRONT (SIDE 1)", frontLanguage, Modifier.weight(1f), MaterialTheme.colorScheme.primary)
-                        LanguageTile("BACK (SIDE 2)", backLanguage, Modifier.weight(1f), MaterialTheme.colorScheme.onSurfaceVariant)
+                        LanguageTile("FRONT", frontLanguage, Modifier.weight(1f), MaterialTheme.colorScheme.primary)
+                        LanguageTile("BACK", backLanguage, Modifier.weight(1f), MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (selection.excludedTags.isEmpty()) {
                         Row(

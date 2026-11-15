@@ -37,4 +37,5 @@ object FariDimensions {
     val heroGraphicWidth = 176.dp
     val heroGraphicHeight = 132.dp
     val dialogContentHeight = 300.dp
+    val tagSheetMaxHeight = 420.dp
 }
