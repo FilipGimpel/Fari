@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -64,6 +65,7 @@ import com.gimpel.fari.core.domain.model.ImportNote
 import com.gimpel.fari.core.designsystem.FariColors
 import com.gimpel.fari.core.designsystem.FariDimensions
 import com.gimpel.fari.core.designsystem.FariTheme
+import com.gimpel.fari.feature.deckimport.domain.AvailableLanguage
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -165,8 +167,10 @@ fun DeckImportScreen(
             state.decks.forEach { selection ->
                 DeckChoiceCard(
                     selection = selection,
+                    availableLanguages = state.availableLanguages,
                     onEnabledChange = { enabled -> onAction(ImportAction.SetDeckEnabled(selection.deck.name, enabled)) },
                     onCustomize = { onAction(ImportAction.EditTagRules(selection.deck.name)) },
+                    onLanguageClick = { side -> onAction(ImportAction.EditLanguage(selection.deck.name, side)) },
                 )
             }
         }
@@ -179,6 +183,24 @@ fun DeckImportScreen(
                 selection = selection,
                 onTagExcluded = { tag, excluded -> onAction(ImportAction.SetTagExcluded(deckName, tag, excluded)) },
                 onDismiss = { onAction(ImportAction.EditTagRules(null)) },
+            )
+        }
+    }
+
+    state.editingLanguageFor?.let { target ->
+        val selection = state.decks.firstOrNull { it.deck.name == target.deckName }
+        if (selection != null) {
+            val selectedLanguageCode = when (target.side) {
+                LanguageSide.FRONT -> selection.frontLanguageCode
+                LanguageSide.BACK -> selection.backLanguageCode
+            }
+            LanguageSelectionSheet(
+                deckName = target.deckName,
+                side = target.side,
+                selectedLanguageCode = selectedLanguageCode,
+                availableLanguages = state.availableLanguages,
+                onSelect = { languageCode -> onAction(ImportAction.SetDeckLanguage(target.deckName, target.side, languageCode)) },
+                onDismiss = { onAction(ImportAction.DismissLanguageSheet) },
             )
         }
     }
@@ -281,19 +303,84 @@ private fun TagSelectionSheet(
             }
         }
     }
+
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LanguageSelectionSheet(
+    deckName: String,
+    side: LanguageSide,
+    selectedLanguageCode: String?,
+    availableLanguages: List<AvailableLanguage>,
+    onSelect: (String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = FariDimensions.space16).padding(bottom = FariDimensions.space16),
+            verticalArrangement = Arrangement.spacedBy(FariDimensions.space8),
+        ) {
+            Text("${side.name.lowercase().replaceFirstChar(Char::uppercase)} language", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleLarge)
+            Text(deckName, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            Column(Modifier.fillMaxWidth().heightIn(max = FariDimensions.tagSheetMaxHeight).verticalScroll(rememberScrollState())) {
+                FilterChip(
+                    selected = selectedLanguageCode == null,
+                    onClick = { onSelect(null) },
+                    label = { Text("Auto-detect") },
+                    leadingIcon = { if (selectedLanguageCode == null) Text("✓") else Text("✦") },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                        selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        labelColor = MaterialTheme.colorScheme.onSurface,
+                    ),
+                )
+                availableLanguages.forEach { language ->
+                    val selected = selectedLanguageCode == language.code
+                    FilterChip(
+                        selected = selected,
+                        onClick = { onSelect(language.code) },
+                        label = { Text("${language.flag}  ${language.name}") },
+                        leadingIcon = { if (selected) Text("✓") else Spacer(Modifier.size(FariDimensions.iconSmall)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primary,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            labelColor = MaterialTheme.colorScheme.onSurface,
+                        ),
+                    )
+                }
+            }
+            TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
+                Text("Done", color = MaterialTheme.colorScheme.primary)
+            }
+        }
+    }
 }
 
 @Composable
 private fun DeckChoiceCard(
     selection: DeckImportSelection,
+    availableLanguages: List<AvailableLanguage>,
     onEnabledChange: (Boolean) -> Unit,
     onCustomize: () -> Unit,
+    onLanguageClick: (LanguageSide) -> Unit,
 ) {
     val deck = selection.deck
     val enabled = selection.enabled
     val importedCount = selection.selectedNotes.size
-    val frontLanguage = detectLanguage(deck.notes.mapNotNull { it.fields.getOrNull(0) })
-    val backLanguage = detectLanguage(deck.notes.mapNotNull { it.fields.getOrNull(1) })
+    val frontLanguage = selection.frontLanguageCode?.let { code -> availableLanguages.firstOrNull { it.code == code } }
+        ?: detectLanguage(deck.notes.mapNotNull { it.fields.getOrNull(0) }, availableLanguages)
+    val backLanguage = selection.backLanguageCode?.let { code -> availableLanguages.firstOrNull { it.code == code } }
+        ?: detectLanguage(deck.notes.mapNotNull { it.fields.getOrNull(1) }, availableLanguages)
     Card(
         modifier = Modifier.fillMaxWidth().alpha(if (enabled) 1f else .55f).border(FariDimensions.borderWidth, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.small),
         shape = MaterialTheme.shapes.small,
@@ -325,8 +412,8 @@ private fun DeckChoiceCard(
                         modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(FariDimensions.space8),
                         horizontalArrangement = Arrangement.spacedBy(FariDimensions.space8),
                     ) {
-                        LanguageTile("FRONT", frontLanguage, Modifier.weight(1f), MaterialTheme.colorScheme.primary)
-                        LanguageTile("BACK", backLanguage, Modifier.weight(1f), MaterialTheme.colorScheme.onSurfaceVariant)
+                        LanguageTile("FRONT", frontLanguage, Modifier.weight(1f), MaterialTheme.colorScheme.primary) { onLanguageClick(LanguageSide.FRONT) }
+                        LanguageTile("BACK", backLanguage, Modifier.weight(1f), MaterialTheme.colorScheme.onSurfaceVariant) { onLanguageClick(LanguageSide.BACK) }
                     }
                     if (selection.excludedTags.isEmpty()) {
                         Row(
@@ -374,9 +461,9 @@ private fun DeckChoiceCard(
 }
 
 @Composable
-private fun LanguageTile(title: String, language: DetectedLanguage, modifier: Modifier, titleColor: Color) {
+private fun LanguageTile(title: String, language: AvailableLanguage?, modifier: Modifier, titleColor: Color, onClick: () -> Unit) {
     Column(
-        modifier = modifier.clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surface).padding(horizontal = FariDimensions.space10, vertical = FariDimensions.space8),
+        modifier = modifier.clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surface).clickable(onClick = onClick).padding(horizontal = FariDimensions.space10, vertical = FariDimensions.space8),
         verticalArrangement = Arrangement.spacedBy(FariDimensions.space6),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -385,13 +472,11 @@ private fun LanguageTile(title: String, language: DetectedLanguage, modifier: Mo
             Text(title, modifier = Modifier.weight(1f), color = titleColor, style = MaterialTheme.typography.labelLarge)
             Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleMedium)
         }
-        Text("${language.flag}  ${language.name}", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium)
+        Text("${language?.flag ?: "🌐"}  ${language?.name ?: "Unknown"}", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium)
     }
 }
 
-private data class DetectedLanguage(val name: String, val flag: String)
-
-private fun detectLanguage(samples: List<String>): DetectedLanguage {
+private fun detectLanguage(samples: List<String>, availableLanguages: List<AvailableLanguage>): AvailableLanguage? {
     val text = " ${samples.joinToString(" ").lowercase().replace(Regex("[^\\p{L}]+"), " ")} "
     val italianWords = listOf(" il ", " lo ", " la ", " gli ", " che ", " per ", " sono ", " una ", " come ", " buongiorno ", " caffè ")
     val englishWords = listOf(" the ", " a ", " an ", " and ", " is ", " are ", " to ", " of ", " you ", " with ", " good ", " morning ")
@@ -399,12 +484,13 @@ private fun detectLanguage(samples: List<String>): DetectedLanguage {
     val italian = italianWords.sumOf { Regex(Regex.escape(it)).findAll(text).count() } + Regex("[àèéìòù]").findAll(text).count() * 2
     val english = englishWords.sumOf { Regex(Regex.escape(it)).findAll(text).count() }
     val latin = latinWords.sumOf { Regex(Regex.escape(it)).findAll(text).count() }
-    return when {
-        latin > italian && latin > english && latin > 0 -> DetectedLanguage("Latin", "🏛️")
-        italian > english && italian > 0 -> DetectedLanguage("Italian", "🇮🇹")
-        english > 0 -> DetectedLanguage("English", "🇬🇧")
-        else -> DetectedLanguage("Unknown", "🌐")
+    val detectedCode = when {
+        latin > italian && latin > english && latin > 0 -> "la"
+        italian > english && italian > 0 -> "it"
+        english > 0 -> "en"
+        else -> return null
     }
+    return availableLanguages.firstOrNull { it.code == detectedCode }
 }
 
 @Composable

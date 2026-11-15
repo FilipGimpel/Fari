@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.gimpel.fari.core.domain.model.DeckImportSelection
 import com.gimpel.fari.core.domain.model.ImportFileLocation
 import com.gimpel.fari.feature.deckimport.domain.ConfirmDeckImport
+import com.gimpel.fari.feature.deckimport.domain.AvailableLanguage
+import com.gimpel.fari.feature.deckimport.domain.GetAvailableLanguages
 import com.gimpel.fari.feature.deckimport.domain.PrepareAnkiImport
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
@@ -21,6 +23,8 @@ data class ImportUiState(
     val decks: List<DeckImportSelection> = emptyList(),
     val showCancelConfirmation: Boolean = false,
     val editingTagRulesFor: String? = null,
+    val editingLanguageFor: LanguageSheetTarget? = null,
+    val availableLanguages: List<AvailableLanguage> = emptyList(),
     val errorMessage: String? = null,
 ) {
     val enabledDeckCount: Int get() = decks.count { it.enabled }
@@ -29,6 +33,10 @@ data class ImportUiState(
     val skippedCount: Int get() = totalCount - selectedCount
 }
 
+enum class LanguageSide { FRONT, BACK }
+
+data class LanguageSheetTarget(val deckName: String, val side: LanguageSide)
+
 sealed interface ImportAction {
     data object ChooseFile : ImportAction
     data class FileSelected(val location: String) : ImportAction
@@ -36,6 +44,9 @@ sealed interface ImportAction {
     data class SetDeckEnabled(val deckName: String, val enabled: Boolean) : ImportAction
     data class SetTagExcluded(val deckName: String, val tag: String, val excluded: Boolean) : ImportAction
     data class EditTagRules(val deckName: String?) : ImportAction
+    data class EditLanguage(val deckName: String, val side: LanguageSide) : ImportAction
+    data object DismissLanguageSheet : ImportAction
+    data class SetDeckLanguage(val deckName: String, val side: LanguageSide, val languageCode: String?) : ImportAction
     data object RequestCancel : ImportAction
     data object DismissCancel : ImportAction
     data object ConfirmCancel : ImportAction
@@ -51,8 +62,10 @@ sealed interface ImportEffect {
 class ImportViewModel(
     private val prepareAnkiImport: PrepareAnkiImport,
     private val confirmDeckImport: ConfirmDeckImport,
+    private val getAvailableLanguages: GetAvailableLanguages,
 ) : ViewModel() {
-    private val _uiState = MutableStateFlow(ImportUiState())
+    private val availableLanguages = getAvailableLanguages()
+    private val _uiState = MutableStateFlow(ImportUiState(availableLanguages = availableLanguages))
     val uiState: StateFlow<ImportUiState> = _uiState.asStateFlow()
 
     private val effectChannel = Channel<ImportEffect>(Channel.BUFFERED)
@@ -70,7 +83,7 @@ class ImportViewModel(
             ImportAction.ChooseFile -> emitEffect(ImportEffect.OpenFilePicker)
             is ImportAction.FileSelected -> loadFile(action.location)
             ImportAction.PickerCancelled -> {
-                _uiState.value = ImportUiState()
+                _uiState.value = ImportUiState(availableLanguages = availableLanguages)
                 emitEffect(ImportEffect.NavigateBack)
             }
             is ImportAction.SetDeckEnabled -> updateDeck(action.deckName) { it.copy(enabled = action.enabled) }
@@ -79,10 +92,21 @@ class ImportViewModel(
                 selection.copy(excludedTags = tags)
             }
             is ImportAction.EditTagRules -> _uiState.update { it.copy(editingTagRulesFor = action.deckName) }
+            is ImportAction.EditLanguage -> _uiState.update { it.copy(editingLanguageFor = LanguageSheetTarget(action.deckName, action.side)) }
+            ImportAction.DismissLanguageSheet -> _uiState.update { it.copy(editingLanguageFor = null) }
+            is ImportAction.SetDeckLanguage -> {
+                updateDeck(action.deckName) { selection ->
+                    when (action.side) {
+                        LanguageSide.FRONT -> selection.copy(frontLanguageCode = action.languageCode)
+                        LanguageSide.BACK -> selection.copy(backLanguageCode = action.languageCode)
+                    }
+                }
+                _uiState.update { it.copy(editingLanguageFor = null) }
+            }
             ImportAction.RequestCancel -> _uiState.update { it.copy(showCancelConfirmation = true) }
             ImportAction.DismissCancel -> _uiState.update { it.copy(showCancelConfirmation = false) }
             ImportAction.ConfirmCancel -> {
-                _uiState.value = ImportUiState()
+                _uiState.value = ImportUiState(availableLanguages = availableLanguages)
                 emitEffect(ImportEffect.OpenFilePicker)
             }
             ImportAction.ConfirmImport -> saveSelection()
@@ -95,7 +119,7 @@ class ImportViewModel(
         viewModelScope.launch {
             try {
                 val decks = prepareAnkiImport(ImportFileLocation(location))
-                _uiState.value = ImportUiState(decks = decks.map(::DeckImportSelection))
+                _uiState.value = ImportUiState(decks = decks.map(::DeckImportSelection), availableLanguages = availableLanguages)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -113,7 +137,7 @@ class ImportViewModel(
         viewModelScope.launch {
             try {
                 confirmDeckImport(selection)
-                _uiState.value = ImportUiState()
+                _uiState.value = ImportUiState(availableLanguages = availableLanguages)
                 emitEffect(ImportEffect.NavigateBack)
             } catch (cancelled: CancellationException) {
                 throw cancelled

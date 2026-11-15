@@ -24,6 +24,8 @@ data class DeckImportSelection(
     val deck: ImportDeck,
     val enabled: Boolean = true,
     val excludedTags: Set<String> = emptySet(),
+    val frontLanguageCode: String? = null,
+    val backLanguageCode: String? = null,
 ) {
     val selectedNotes: List<ImportNote>
         get() = deck.notes.filter { note -> note.tags.none(excludedTags::contains) }

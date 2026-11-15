@@ -9,6 +9,7 @@ import com.gimpel.fari.feature.deckimport.data.AnkiTextParser
 import com.gimpel.fari.feature.deckimport.domain.AnkiExportParser
 import com.gimpel.fari.feature.deckimport.domain.AnkiExportSource
 import com.gimpel.fari.feature.deckimport.domain.ConfirmDeckImport
+import com.gimpel.fari.feature.deckimport.domain.GetAvailableLanguages
 import com.gimpel.fari.feature.deckimport.domain.PrepareAnkiImport
 import com.gimpel.fari.feature.deckimport.presentation.ImportViewModel
 import com.gimpel.fari.feature.library.presentation.LibraryViewModel
@@ -32,10 +33,11 @@ private val dataModule = module {
 private val domainModule = module {
     factory { PrepareAnkiImport(get(), get(), get(named("defaultDispatcher"))) }
     factory { ConfirmDeckImport(get()) }
+    factory { GetAvailableLanguages() }
 }
 
 private val presentationModule = module {
-    viewModel { ImportViewModel(get(), get()) }
+    viewModel { ImportViewModel(get(), get(), get()) }
     viewModel { LibraryViewModel(get()) }
 }
 
