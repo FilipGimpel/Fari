@@ -6,6 +6,7 @@ import com.gimpel.fari.core.domain.model.DeckImportSelection
 import com.gimpel.fari.core.domain.model.ImportFileLocation
 import com.gimpel.fari.feature.deckimport.domain.ConfirmDeckImportUseCase
 import com.gimpel.fari.feature.deckimport.domain.AvailableLanguage
+import com.gimpel.fari.feature.deckimport.domain.DetectLanguageUseCase
 import com.gimpel.fari.feature.deckimport.domain.GetAvailableLanguagesUseCase
 import com.gimpel.fari.feature.deckimport.domain.PrepareAnkiImportUseCase
 import kotlinx.coroutines.CancellationException
@@ -21,6 +22,7 @@ data class ImportUiState(
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
     val decks: List<DeckImportSelection> = emptyList(),
+    val languageSuggestions: Map<String, DeckLanguageSuggestions> = emptyMap(),
     val showCancelConfirmation: Boolean = false,
     val editingTagRulesFor: String? = null,
     val editingLanguageFor: LanguageSheetTarget? = null,
@@ -36,6 +38,8 @@ data class ImportUiState(
 enum class LanguageSide { FRONT, BACK }
 
 data class LanguageSheetTarget(val deckName: String, val side: LanguageSide)
+
+data class DeckLanguageSuggestions(val frontCode: String?, val backCode: String?)
 
 sealed interface ImportAction {
     data object ChooseFile : ImportAction
@@ -63,6 +67,7 @@ class ImportViewModel(
     private val prepareAnkiImport: PrepareAnkiImportUseCase,
     private val confirmDeckImport: ConfirmDeckImportUseCase,
     private val getAvailableLanguages: GetAvailableLanguagesUseCase,
+    private val detectLanguage: DetectLanguageUseCase,
 ) : ViewModel() {
     private val availableLanguages = getAvailableLanguages()
     private val _uiState = MutableStateFlow(ImportUiState(availableLanguages = availableLanguages))
@@ -119,7 +124,17 @@ class ImportViewModel(
         viewModelScope.launch {
             try {
                 val decks = prepareAnkiImport(ImportFileLocation(location))
-                _uiState.value = ImportUiState(decks = decks.map(::DeckImportSelection), availableLanguages = availableLanguages)
+                val languageSuggestions = decks.associate { deck ->
+                    deck.name to DeckLanguageSuggestions(
+                        frontCode = detectLanguageSafely(deck.notes.mapNotNull { it.fields.getOrNull(0) }),
+                        backCode = detectLanguageSafely(deck.notes.mapNotNull { it.fields.getOrNull(1) }),
+                    )
+                }
+                _uiState.value = ImportUiState(
+                    decks = decks.map(::DeckImportSelection),
+                    languageSuggestions = languageSuggestions,
+                    availableLanguages = availableLanguages,
+                )
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -127,6 +142,18 @@ class ImportViewModel(
                     it.copy(isLoading = false, errorMessage = error.message ?: "The selected file could not be read.")
                 }
             }
+        }
+    }
+
+    private suspend fun detectLanguageSafely(samples: List<String>): String? {
+        val text = samples.filter(String::isNotBlank).take(30).joinToString(" ")
+        if (text.isBlank()) return null
+        return try {
+            detectLanguage(text)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
         }
     }
 

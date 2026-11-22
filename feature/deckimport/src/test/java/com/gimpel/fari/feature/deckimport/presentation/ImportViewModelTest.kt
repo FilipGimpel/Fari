@@ -7,8 +7,10 @@ import com.gimpel.fari.core.domain.repository.DeckRepository
 import com.gimpel.fari.feature.deckimport.domain.AnkiExportParser
 import com.gimpel.fari.feature.deckimport.domain.AnkiExportSource
 import com.gimpel.fari.feature.deckimport.domain.ConfirmDeckImportUseCase
+import com.gimpel.fari.feature.deckimport.domain.DetectLanguageUseCase
 import com.gimpel.fari.feature.deckimport.domain.GetAvailableLanguagesUseCase
 import com.gimpel.fari.feature.deckimport.domain.PrepareAnkiImportUseCase
+import com.gimpel.fari.feature.deckimport.domain.TextLanguageIdentifier
 import com.gimpel.fari.testutil.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -43,7 +45,14 @@ class ImportViewModelTest {
             override suspend fun read(location: com.gimpel.fari.core.domain.model.ImportFileLocation) = "export text"
         }
         val prepare = PrepareAnkiImportUseCase(source, parser, UnconfinedTestDispatcher(testScheduler))
-        val viewModel = ImportViewModel(prepare, ConfirmDeckImportUseCase(repository), GetAvailableLanguagesUseCase())
+        val viewModel = ImportViewModel(
+            prepare,
+            ConfirmDeckImportUseCase(repository),
+            GetAvailableLanguagesUseCase(),
+            DetectLanguageUseCase(object : TextLanguageIdentifier {
+                override suspend fun identify(text: String) = null
+            }),
+        )
 
         viewModel.onAction(ImportAction.FileSelected("content://export.txt"))
         advanceUntilIdle()

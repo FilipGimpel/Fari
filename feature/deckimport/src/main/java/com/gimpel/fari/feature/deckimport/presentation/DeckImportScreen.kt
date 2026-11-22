@@ -168,6 +168,7 @@ fun DeckImportScreen(
                 DeckChoiceCard(
                     selection = selection,
                     availableLanguages = state.availableLanguages,
+                    languageSuggestions = state.languageSuggestions[selection.deck.name],
                     onEnabledChange = { enabled -> onAction(ImportAction.SetDeckEnabled(selection.deck.name, enabled)) },
                     onCustomize = { onAction(ImportAction.EditTagRules(selection.deck.name)) },
                     onLanguageClick = { side -> onAction(ImportAction.EditLanguage(selection.deck.name, side)) },
@@ -370,6 +371,7 @@ private fun LanguageSelectionSheet(
 private fun DeckChoiceCard(
     selection: DeckImportSelection,
     availableLanguages: List<AvailableLanguage>,
+    languageSuggestions: DeckLanguageSuggestions?,
     onEnabledChange: (Boolean) -> Unit,
     onCustomize: () -> Unit,
     onLanguageClick: (LanguageSide) -> Unit,
@@ -377,10 +379,10 @@ private fun DeckChoiceCard(
     val deck = selection.deck
     val enabled = selection.enabled
     val importedCount = selection.selectedNotes.size
-    val frontLanguage = selection.frontLanguageCode?.let { code -> availableLanguages.firstOrNull { it.code == code } }
-        ?: detectLanguage(deck.notes.mapNotNull { it.fields.getOrNull(0) }, availableLanguages)
-    val backLanguage = selection.backLanguageCode?.let { code -> availableLanguages.firstOrNull { it.code == code } }
-        ?: detectLanguage(deck.notes.mapNotNull { it.fields.getOrNull(1) }, availableLanguages)
+    val frontLanguage = (selection.frontLanguageCode ?: languageSuggestions?.frontCode)
+        ?.let { code -> availableLanguages.firstOrNull { it.code == code } }
+    val backLanguage = (selection.backLanguageCode ?: languageSuggestions?.backCode)
+        ?.let { code -> availableLanguages.firstOrNull { it.code == code } }
     Card(
         modifier = Modifier.fillMaxWidth().alpha(if (enabled) 1f else .55f).border(FariDimensions.borderWidth, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.small),
         shape = MaterialTheme.shapes.small,
@@ -474,23 +476,6 @@ private fun LanguageTile(title: String, language: AvailableLanguage?, modifier: 
         }
         Text("${language?.flag ?: "🌐"}  ${language?.name ?: "Unknown"}", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium)
     }
-}
-
-private fun detectLanguage(samples: List<String>, availableLanguages: List<AvailableLanguage>): AvailableLanguage? {
-    val text = " ${samples.joinToString(" ").lowercase().replace(Regex("[^\\p{L}]+"), " ")} "
-    val italianWords = listOf(" il ", " lo ", " la ", " gli ", " che ", " per ", " sono ", " una ", " come ", " buongiorno ", " caffè ")
-    val englishWords = listOf(" the ", " a ", " an ", " and ", " is ", " are ", " to ", " of ", " you ", " with ", " good ", " morning ")
-    val latinWords = listOf(" et ", " est ", " sunt ", " non ", " quod ", " qui ", " cum ", " in ", " ad ", " lingua ", " amicus ")
-    val italian = italianWords.sumOf { Regex(Regex.escape(it)).findAll(text).count() } + Regex("[àèéìòù]").findAll(text).count() * 2
-    val english = englishWords.sumOf { Regex(Regex.escape(it)).findAll(text).count() }
-    val latin = latinWords.sumOf { Regex(Regex.escape(it)).findAll(text).count() }
-    val detectedCode = when {
-        latin > italian && latin > english && latin > 0 -> "la"
-        italian > english && italian > 0 -> "it"
-        english > 0 -> "en"
-        else -> return null
-    }
-    return availableLanguages.firstOrNull { it.code == detectedCode }
 }
 
 @Composable
