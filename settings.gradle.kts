@@ -23,4 +23,12 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Fari"
-include(":app")
+include(
+    ":app",
+    ":core:domain",
+    ":core:data",
+    ":core:designsystem",
+    ":core:testing",
+    ":feature:deckimport",
+    ":feature:library",
+)
