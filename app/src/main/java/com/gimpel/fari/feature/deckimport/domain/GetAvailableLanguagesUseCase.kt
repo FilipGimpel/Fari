@@ -6,7 +6,7 @@ data class AvailableLanguage(
     val flag: String,
 )
 
-class GetAvailableLanguages {
+class GetAvailableLanguagesUseCase {
     operator fun invoke(): List<AvailableLanguage> = listOf(
         AvailableLanguage(code = "la", name = "Latin", flag = "🏛️"),
         AvailableLanguage(code = "en", name = "English", flag = "🇬🇧"),

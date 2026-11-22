@@ -8,9 +8,9 @@ import com.gimpel.fari.feature.deckimport.data.AndroidAnkiExportSource
 import com.gimpel.fari.feature.deckimport.data.AnkiTextParser
 import com.gimpel.fari.feature.deckimport.domain.AnkiExportParser
 import com.gimpel.fari.feature.deckimport.domain.AnkiExportSource
-import com.gimpel.fari.feature.deckimport.domain.ConfirmDeckImport
-import com.gimpel.fari.feature.deckimport.domain.GetAvailableLanguages
-import com.gimpel.fari.feature.deckimport.domain.PrepareAnkiImport
+import com.gimpel.fari.feature.deckimport.domain.ConfirmDeckImportUseCase
+import com.gimpel.fari.feature.deckimport.domain.GetAvailableLanguagesUseCase
+import com.gimpel.fari.feature.deckimport.domain.PrepareAnkiImportUseCase
 import com.gimpel.fari.feature.deckimport.presentation.ImportViewModel
 import com.gimpel.fari.feature.library.presentation.LibraryViewModel
 import kotlinx.coroutines.Dispatchers
@@ -31,9 +31,9 @@ private val dataModule = module {
 }
 
 private val domainModule = module {
-    factory { PrepareAnkiImport(get(), get(), get(named("defaultDispatcher"))) }
-    factory { ConfirmDeckImport(get()) }
-    factory { GetAvailableLanguages() }
+    factory { PrepareAnkiImportUseCase(get(), get(), get(named("defaultDispatcher"))) }
+    factory { ConfirmDeckImportUseCase(get()) }
+    factory { GetAvailableLanguagesUseCase() }
 }
 
 private val presentationModule = module {

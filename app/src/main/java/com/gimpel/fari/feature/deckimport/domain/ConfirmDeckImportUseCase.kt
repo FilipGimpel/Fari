@@ -4,7 +4,7 @@ import com.gimpel.fari.core.domain.model.DeckImportSelection
 import com.gimpel.fari.core.domain.model.ImportDeck
 import com.gimpel.fari.core.domain.repository.DeckRepository
 
-class ConfirmDeckImport(private val repository: DeckRepository) {
+class ConfirmDeckImportUseCase(private val repository: DeckRepository) {
     suspend operator fun invoke(selections: List<DeckImportSelection>): List<ImportDeck> {
         val decksToSave = selections
             .filter(DeckImportSelection::enabled)

@@ -4,10 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gimpel.fari.core.domain.model.DeckImportSelection
 import com.gimpel.fari.core.domain.model.ImportFileLocation
-import com.gimpel.fari.feature.deckimport.domain.ConfirmDeckImport
+import com.gimpel.fari.feature.deckimport.domain.ConfirmDeckImportUseCase
 import com.gimpel.fari.feature.deckimport.domain.AvailableLanguage
-import com.gimpel.fari.feature.deckimport.domain.GetAvailableLanguages
-import com.gimpel.fari.feature.deckimport.domain.PrepareAnkiImport
+import com.gimpel.fari.feature.deckimport.domain.GetAvailableLanguagesUseCase
+import com.gimpel.fari.feature.deckimport.domain.PrepareAnkiImportUseCase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -60,9 +60,9 @@ sealed interface ImportEffect {
 }
 
 class ImportViewModel(
-    private val prepareAnkiImport: PrepareAnkiImport,
-    private val confirmDeckImport: ConfirmDeckImport,
-    private val getAvailableLanguages: GetAvailableLanguages,
+    private val prepareAnkiImport: PrepareAnkiImportUseCase,
+    private val confirmDeckImport: ConfirmDeckImportUseCase,
+    private val getAvailableLanguages: GetAvailableLanguagesUseCase,
 ) : ViewModel() {
     private val availableLanguages = getAvailableLanguages()
     private val _uiState = MutableStateFlow(ImportUiState(availableLanguages = availableLanguages))

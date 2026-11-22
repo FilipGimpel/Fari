@@ -6,9 +6,9 @@ import com.gimpel.fari.core.domain.model.ImportNote
 import com.gimpel.fari.core.domain.repository.DeckRepository
 import com.gimpel.fari.feature.deckimport.domain.AnkiExportParser
 import com.gimpel.fari.feature.deckimport.domain.AnkiExportSource
-import com.gimpel.fari.feature.deckimport.domain.ConfirmDeckImport
-import com.gimpel.fari.feature.deckimport.domain.GetAvailableLanguages
-import com.gimpel.fari.feature.deckimport.domain.PrepareAnkiImport
+import com.gimpel.fari.feature.deckimport.domain.ConfirmDeckImportUseCase
+import com.gimpel.fari.feature.deckimport.domain.GetAvailableLanguagesUseCase
+import com.gimpel.fari.feature.deckimport.domain.PrepareAnkiImportUseCase
 import com.gimpel.fari.testutil.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -42,8 +42,8 @@ class ImportViewModelTest {
         val source = object : AnkiExportSource {
             override suspend fun read(location: com.gimpel.fari.core.domain.model.ImportFileLocation) = "export text"
         }
-        val prepare = PrepareAnkiImport(source, parser, UnconfinedTestDispatcher(testScheduler))
-        val viewModel = ImportViewModel(prepare, ConfirmDeckImport(repository), GetAvailableLanguages())
+        val prepare = PrepareAnkiImportUseCase(source, parser, UnconfinedTestDispatcher(testScheduler))
+        val viewModel = ImportViewModel(prepare, ConfirmDeckImportUseCase(repository), GetAvailableLanguagesUseCase())
 
         viewModel.onAction(ImportAction.FileSelected("content://export.txt"))
         advanceUntilIdle()

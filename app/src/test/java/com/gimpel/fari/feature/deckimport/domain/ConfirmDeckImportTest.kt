@@ -15,7 +15,7 @@ class ConfirmDeckImportTest {
     @Test
     fun `saves only enabled decks and notes not excluded by selected tags`() = runTest {
         val repository = RecordingDeckRepository()
-        val useCase = ConfirmDeckImport(repository)
+        val useCase = ConfirmDeckImportUseCase(repository)
         val first = ImportDeck(
             name = "Italian",
             notes = listOf(
@@ -39,7 +39,7 @@ class ConfirmDeckImportTest {
 
     @Test(expected = IllegalArgumentException::class)
     fun `rejects a selection with no importable notes`() = runTest {
-        ConfirmDeckImport(RecordingDeckRepository())(
+        ConfirmDeckImportUseCase(RecordingDeckRepository())(
             listOf(DeckImportSelection(ImportDeck("Empty", listOf(note("one", setOf("skip")))), excludedTags = setOf("skip"))),
         )
     }

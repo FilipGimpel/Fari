@@ -5,7 +5,7 @@ import com.gimpel.fari.core.domain.model.ImportFileLocation
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 
-class PrepareAnkiImport(
+class PrepareAnkiImportUseCase(
     private val source: AnkiExportSource,
     private val parser: AnkiExportParser,
     private val parseDispatcher: CoroutineDispatcher,

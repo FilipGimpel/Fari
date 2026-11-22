@@ -4,7 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.gimpel.fari.core.domain.repository.DeckRepository
 import com.gimpel.fari.feature.deckimport.domain.AnkiExportParser
-import com.gimpel.fari.feature.deckimport.domain.PrepareAnkiImport
+import com.gimpel.fari.feature.deckimport.domain.PrepareAnkiImportUseCase
 import org.junit.Assert.assertNotNull
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,7 +26,7 @@ class AppModulesTest {
         try {
             assertNotNull(koinApp.koin.get<AnkiExportParser>())
             assertNotNull(koinApp.koin.get<DeckRepository>())
-            assertNotNull(koinApp.koin.get<PrepareAnkiImport>())
+            assertNotNull(koinApp.koin.get<PrepareAnkiImportUseCase>())
         } finally {
             koinApp.close()
         }

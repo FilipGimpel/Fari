@@ -27,7 +27,7 @@ class PrepareAnkiImportTest {
             }
         }
 
-        val preview = PrepareAnkiImport(source, parser, UnconfinedTestDispatcher(testScheduler))(
+        val preview = PrepareAnkiImportUseCase(source, parser, UnconfinedTestDispatcher(testScheduler))(
             ImportFileLocation("content://test/export.txt"),
         )
 
@@ -44,6 +44,6 @@ class PrepareAnkiImportTest {
             override fun parse(text: String) = emptyList<ImportDeck>()
         }
 
-        PrepareAnkiImport(source, parser, UnconfinedTestDispatcher(testScheduler))(ImportFileLocation("uri"))
+        PrepareAnkiImportUseCase(source, parser, UnconfinedTestDispatcher(testScheduler))(ImportFileLocation("uri"))
     }
 }
