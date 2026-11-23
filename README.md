@@ -1,2 +1,2 @@
-All rights reserved. This project is proprietary.
-See [LICENSE](LICENSE.md) for details.
+This project is released under GPLv3
+See [LICENSE](LICENSE.md) and [NOTICE](NOTICE.md) for details.
