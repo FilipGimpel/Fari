@@ -14,6 +14,8 @@ import com.gimpel.fari.feature.study.domain.SpeechSynthesizer
 import com.gimpel.fari.feature.study.domain.TtsModelRepository
 import com.gimpel.fari.feature.study.domain.TtsModelStatus
 import com.gimpel.fari.testutil.MainDispatcherRule
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainCoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,6 +23,8 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlin.coroutines.CoroutineContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -46,6 +50,73 @@ class StudyViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf("front", "back"), speech.spoken)
+    }
+
+    @Test
+    fun `manual mode speaks the initial side once when the model becomes ready`() = runTest(mainDispatcherRule.dispatcher) {
+        val model = FakeTtsModelRepository(TtsModelStatus.Missing)
+        val speech = FakeSpeechSynthesizer()
+        val viewModel = viewModel(
+            deck(
+                cards = listOf(card("front", "back")),
+                settings = DeckPlaybackSettings(sideOrder = com.gimpel.fari.core.domain.model.SideOrder.BACK_THEN_FRONT),
+            ),
+            model,
+            speech,
+        )
+        advanceUntilIdle()
+        assertTrue(speech.spoken.isEmpty())
+
+        model.setStatus(TtsModelStatus.Ready)
+        advanceUntilIdle()
+
+        assertEquals(listOf("back"), speech.spoken)
+    }
+
+    @Test
+    fun `manual mode speaks initial side when deck loads after ready status`() = runTest(mainDispatcherRule.dispatcher) {
+        val speech = FakeSpeechSynthesizer()
+        val viewModel = viewModel(
+            deck(cards = listOf(card("front", "back")), settings = DeckPlaybackSettings()),
+            FakeTtsModelRepository(TtsModelStatus.Ready),
+            speech,
+        )
+
+        advanceUntilIdle()
+
+        assertEquals(listOf("front"), speech.spoken)
+        assertFalse(viewModel.uiState.value.isAutoPlaying)
+    }
+
+    @Test
+    fun `immediate autoplay completion clears playing state`() = runTest(mainDispatcherRule.dispatcher) {
+        Dispatchers.setMain(InlineMainDispatcher())
+        try {
+            val viewModel = viewModel(
+                deck(
+                    cards = listOf(card("front", "back")),
+                    settings = autoSettings(sidePauseMillis = 0L),
+                    frontLanguageCode = "xx",
+                ),
+                FakeTtsModelRepository(TtsModelStatus.Ready),
+                FakeSpeechSynthesizer(),
+            )
+
+            assertFalse(viewModel.uiState.value.isAutoPlaying)
+            assertTrue(viewModel.uiState.value.errorMessage.orEmpty().contains("supported language"))
+
+            val blankDeckViewModel = viewModel(
+                deck(
+                    cards = listOf(card("", "")),
+                    settings = autoSettings(sidePauseMillis = 0L),
+                ),
+                FakeTtsModelRepository(TtsModelStatus.Ready),
+                FakeSpeechSynthesizer(),
+            )
+            assertFalse(blankDeckViewModel.uiState.value.isAutoPlaying)
+        } finally {
+            Dispatchers.setMain(mainDispatcherRule.dispatcher)
+        }
     }
 
     @Test
@@ -201,5 +272,11 @@ class StudyViewModelTest {
         override suspend fun speak(text: String, languageCode: String) { spoken += text }
         override fun stop() = Unit
         override fun release() = Unit
+    }
+
+    private class InlineMainDispatcher : MainCoroutineDispatcher() {
+        override val immediate: MainCoroutineDispatcher get() = this
+        override fun isDispatchNeeded(context: CoroutineContext) = false
+        override fun dispatch(context: CoroutineContext, block: Runnable) = block.run()
     }
 }

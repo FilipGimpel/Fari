@@ -145,11 +145,11 @@ internal fun DeckSettingsSheet(
             }
             if (moreOptionsExpanded) {
                 Text("Filter by tag", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
-                if (deck.tagCounts.isEmpty()) {
+                if (shouldShowNoTagFilters(deck.tagCounts, settings.includedTags)) {
                     Text("This deck has no tags.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(FariDimensions.space4)) {
-                        deck.tagCounts.toSortedMap().forEach { (tag, count) ->
+                        visibleTagFilters(deck.tagCounts, settings.includedTags).forEach { (tag, count) ->
                             val included = tag in settings.includedTags
                             FilterChip(
                                 selected = included,
@@ -222,3 +222,9 @@ private fun repetitionPreview(firstSide: String, secondSide: String, mode: Repet
     RepetitionMode.FIRST_SIDE_CONSECUTIVE -> "$firstSide → $firstSide → $secondSide"
     RepetitionMode.FIRST_SIDE_AFTER_OTHER -> "$firstSide → $secondSide → $firstSide"
 }
+
+internal fun visibleTagFilters(tagCounts: Map<String, Int>, selectedTags: Set<String>): Map<String, Int> =
+    tagCounts + selectedTags.associateWith { tag -> tagCounts[tag] ?: 0 }
+
+internal fun shouldShowNoTagFilters(tagCounts: Map<String, Int>, selectedTags: Set<String>): Boolean =
+    tagCounts.isEmpty() && selectedTags.isEmpty()

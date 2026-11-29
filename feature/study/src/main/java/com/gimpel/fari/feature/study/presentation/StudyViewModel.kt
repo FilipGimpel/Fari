@@ -15,6 +15,7 @@ import com.gimpel.fari.feature.study.domain.StudySide
 import com.gimpel.fari.feature.study.domain.StudyStep
 import com.gimpel.fari.feature.study.domain.TtsModelStatus
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -67,6 +68,7 @@ class StudyViewModel(
     private var speechGeneration = 0L
     private var autoPlaySuppressed = false
     private var autoPlayConsumed = false
+    private var initialManualSpeechConsumed = false
 
     init {
         viewModelScope.launch {
@@ -88,6 +90,7 @@ class StudyViewModel(
             }
             StudyAction.StopSpeech -> {
                 autoPlaySuppressed = true
+                initialManualSpeechConsumed = true
                 cancelAutoPlay()
                 stopSpeech()
             }
@@ -130,22 +133,34 @@ class StudyViewModel(
     private fun startAutoPlayIfReady() {
         val state = mutableState.value
         if (state.isLoading || state.modelStatus !is TtsModelStatus.Ready) return
-        if (state.deck?.settings?.autoPlay != true || state.session?.steps.isNullOrEmpty()) return
+        if (state.deck?.settings?.autoPlay != true) {
+            speakInitialManualSideIfReady()
+            return
+        }
+        if (state.session?.steps.isNullOrEmpty()) return
         if (autoPlaySuppressed || autoPlayConsumed || autoPlayJob?.isActive == true) return
 
         autoPlayConsumed = true
-        autoPlayJob = viewModelScope.launch {
-            val job = currentCoroutineContext()[Job]
+        val autoPlayCoroutine = viewModelScope.launch(start = CoroutineStart.LAZY) {
+            val runningJob = currentCoroutineContext()[Job]
             mutableState.update { it.copy(isAutoPlaying = true, errorMessage = null) }
             try {
                 playSession()
             } finally {
-                if (autoPlayJob === job) {
+                if (autoPlayJob === runningJob) {
                     autoPlayJob = null
                     mutableState.update { it.copy(isAutoPlaying = false, isSpeaking = false) }
                 }
             }
         }
+        autoPlayJob = autoPlayCoroutine
+        autoPlayCoroutine.start()
+    }
+
+    private fun speakInitialManualSideIfReady() {
+        if (initialManualSpeechConsumed || mutableState.value.session?.steps.isNullOrEmpty()) return
+        initialManualSpeechConsumed = true
+        playCurrentStepManually()
     }
 
     private suspend fun playSession() {

@@ -56,6 +56,12 @@ class SqliteDeckLocalDataSourceTest {
 
             assertEquals(settings, dataSource.getDeckSummaries().single().settings)
             assertEquals(settings, dataSource.getStudyDeck(initial.id)?.settings)
+
+            val updatedSettings = settings.copy(autoPlay = false, includedTags = listOf("greetings"))
+            dataSource.updateDeckPlaybackSettings(initial.id, updatedSettings)
+
+            assertEquals(updatedSettings, dataSource.getDeckSummaries().single().settings)
+            assertEquals(updatedSettings, dataSource.getStudyDeck(initial.id)?.settings)
         } finally {
             dataSource.close()
             context.deleteDatabase(databaseName)

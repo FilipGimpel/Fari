@@ -7,7 +7,9 @@ import com.gimpel.fari.core.domain.repository.DeckRepository
 import com.gimpel.fari.core.domain.model.DeckPlaybackSettings
 import com.gimpel.fari.feature.library.domain.UpdateDeckPlaybackSettingsUseCase
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,6 +37,9 @@ class LibraryViewModel(
     private val _uiState = MutableStateFlow(LibraryUiState())
     val uiState: StateFlow<LibraryUiState> = _uiState.asStateFlow()
     private var observeJob: Job? = null
+    private val pendingSettings = mutableMapOf<Long, DeckPlaybackSettings>()
+    private val settingsSaveJobs = mutableMapOf<Long, Job>()
+    private val persistedSettings = mutableMapOf<Long, DeckPlaybackSettings>()
 
     init {
         observeLibrary()
@@ -50,18 +55,43 @@ class LibraryViewModel(
     }
 
     private fun saveDeckSettings(deckId: Long, settings: DeckPlaybackSettings) {
-        viewModelScope.launch {
-            try {
-                updateDeckPlaybackSettings(deckId, settings)
-                _uiState.update { it.copy(errorMessage = null) }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                _uiState.update {
-                    it.copy(errorMessage = error.message ?: "Deck settings could not be saved.")
+        pendingSettings[deckId] = settings
+        _uiState.update { state ->
+            state.copy(
+                decks = state.decks.map { deck -> if (deck.id == deckId) deck.copy(settings = settings) else deck },
+                errorMessage = null,
+            )
+        }
+        if (settingsSaveJobs[deckId]?.isActive == true) return
+
+        val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
+            while (true) {
+                val nextSettings = pendingSettings[deckId] ?: break
+                try {
+                    updateDeckPlaybackSettings(deckId, nextSettings)
+                    if (pendingSettings[deckId] == nextSettings) pendingSettings.remove(deckId)
+                    _uiState.update { it.copy(errorMessage = null) }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    if (pendingSettings[deckId] == nextSettings) {
+                        pendingSettings.remove(deckId)
+                        val savedSettings = persistedSettings[deckId]
+                        _uiState.update { state ->
+                            state.copy(
+                                decks = if (savedSettings == null) state.decks else state.decks.map { deck ->
+                                    if (deck.id == deckId) deck.copy(settings = savedSettings) else deck
+                                },
+                                errorMessage = error.message ?: "Deck settings could not be saved.",
+                            )
+                        }
+                    }
                 }
             }
+            if (settingsSaveJobs[deckId] === currentCoroutineContext()[Job]) settingsSaveJobs.remove(deckId)
         }
+        settingsSaveJobs[deckId] = job
+        job.start()
     }
 
     private fun observeLibrary() {
@@ -70,7 +100,11 @@ class LibraryViewModel(
             _uiState.value = LibraryUiState(isLoading = true)
             try {
                 repository.observeLibrary().collect { decks ->
-                    _uiState.update { it.copy(isLoading = false, decks = decks, errorMessage = null) }
+                    decks.forEach { persistedSettings[it.id] = it.settings }
+                    val visibleDecks = decks.map { deck ->
+                        pendingSettings[deck.id]?.let { settings -> deck.copy(settings = settings) } ?: deck
+                    }
+                    _uiState.update { it.copy(isLoading = false, decks = visibleDecks, errorMessage = null) }
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled

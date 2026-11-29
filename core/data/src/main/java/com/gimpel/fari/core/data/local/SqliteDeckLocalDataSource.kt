@@ -187,10 +187,12 @@ class SqliteDeckLocalDataSource(
             put("included_tags_json", JSONArray(settings.includedTags).toString())
             put("repetition_mode", settings.repetitionMode)
         }
-        val db = writableDatabase
-        if (db.update("deck_playback_settings", values, "deck_id = ?", arrayOf(deckId.toString())) == 0) {
-            db.insertOrThrow("deck_playback_settings", null, values)
-        }
+        writableDatabase.insertWithOnConflict(
+            "deck_playback_settings",
+            null,
+            values,
+            SQLiteDatabase.CONFLICT_REPLACE,
+        )
     }
 
     private fun readSettings(db: SQLiteDatabase, deckId: Long): LocalDeckPlaybackSettings =

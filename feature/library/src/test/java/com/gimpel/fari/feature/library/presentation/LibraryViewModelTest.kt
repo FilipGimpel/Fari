@@ -8,10 +8,12 @@ import com.gimpel.fari.core.domain.model.SideOrder
 import com.gimpel.fari.core.domain.repository.DeckRepository
 import com.gimpel.fari.feature.library.domain.UpdateDeckPlaybackSettingsUseCase
 import com.gimpel.fari.testutil.MainDispatcherRule
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -66,6 +68,32 @@ class LibraryViewModelTest {
     }
 
     @Test
+    fun `queued edits persist in order and stale library values do not replace latest edit`() = runTest(mainDispatcherRule.dispatcher) {
+        val initialDeck = DeckSummary("Italian", 12, id = 7L)
+        val library = MutableStateFlow(listOf(initialDeck))
+        val repository = GatedDeckRepository(library)
+        val viewModel = LibraryViewModel(repository, UpdateDeckPlaybackSettingsUseCase(repository))
+        advanceUntilIdle()
+        val first = DeckPlaybackSettings(autoPlay = true)
+        val latest = first.copy(sidePauseMillis = 3_500L)
+
+        viewModel.onAction(LibraryAction.SaveDeckSettings(7L, first))
+        runCurrent()
+        viewModel.onAction(LibraryAction.SaveDeckSettings(7L, latest))
+        library.value = listOf(initialDeck.copy(settings = first))
+        runCurrent()
+
+        assertEquals(latest, viewModel.uiState.value.decks.single().settings)
+        assertEquals(listOf(first), repository.startedSettings)
+
+        repository.allowFirstWrite.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(listOf(first, latest), repository.savedSettings)
+        assertEquals(latest, viewModel.uiState.value.decks.single().settings)
+    }
+
+    @Test
     fun `dismissing settings clears selected deck`() = runTest(mainDispatcherRule.dispatcher) {
         val repository = FakeDeckRepository(MutableStateFlow(listOf(DeckSummary("Italian", 12, id = 7L))))
         val viewModel = LibraryViewModel(repository, UpdateDeckPlaybackSettingsUseCase(repository))
@@ -89,6 +117,21 @@ class LibraryViewModelTest {
             (library as? MutableStateFlow<List<DeckSummary>>)?.let { state ->
                 state.value = state.value.map { deck -> if (deck.id == deckId) deck.copy(settings = settings) else deck }
             }
+        }
+    }
+
+    private class GatedDeckRepository(private val library: MutableStateFlow<List<DeckSummary>>) : DeckRepository {
+        val startedSettings = mutableListOf<DeckPlaybackSettings>()
+        val savedSettings = mutableListOf<DeckPlaybackSettings>()
+        val allowFirstWrite = CompletableDeferred<Unit>()
+        override fun observeLibrary(): Flow<List<DeckSummary>> = library
+        override suspend fun getStudyDeck(deckId: Long) = null
+        override suspend fun saveImportedDecks(decks: List<ImportDeck>) = Unit
+        override suspend fun updateDeckPlaybackSettings(deckId: Long, settings: DeckPlaybackSettings) {
+            startedSettings += settings
+            if (startedSettings.size == 1) allowFirstWrite.await()
+            savedSettings += settings
+            library.value = library.value.map { deck -> if (deck.id == deckId) deck.copy(settings = settings) else deck }
         }
     }
 }
