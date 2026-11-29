@@ -21,7 +21,63 @@ class SqliteDeckLocalDataSourceTest {
             dataSource.replaceDecks(listOf(LocalDeck("Italian", listOf(card("ciao"), card("grazie")))))
             dataSource.replaceDecks(listOf(LocalDeck("Italian", listOf(card("arrivederci")))))
 
-            assertEquals(listOf(LocalDeckSummary("Italian", 1, id = 1L)), dataSource.getDeckSummaries())
+            assertEquals(
+                listOf(LocalDeckSummary("Italian", 1, id = 1L, tagCounts = mapOf("basic" to 1))),
+                dataSource.getDeckSummaries(),
+            )
+        } finally {
+            dataSource.close()
+            context.deleteDatabase(databaseName)
+        }
+    }
+
+    @Test
+    fun `fresh database returns defaults and round trips saved settings and tags`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val databaseName = "test-${UUID.randomUUID()}.db"
+        val dataSource = SqliteDeckLocalDataSource(context, databaseName)
+        try {
+            dataSource.replaceDecks(listOf(LocalDeck("Italian", listOf(card("ciao")))))
+            val initial = dataSource.getDeckSummaries().single()
+            assertEquals(LocalDeckPlaybackSettings(), initial.settings)
+            assertEquals(mapOf("basic" to 1), initial.tagCounts)
+            assertEquals(listOf("basic"), dataSource.getStudyDeck(initial.id)?.cards?.single()?.tags)
+
+            val settings = LocalDeckPlaybackSettings(
+                cardOrder = "SHUFFLED",
+                sideOrder = "BACK_THEN_FRONT",
+                autoPlay = true,
+                sidePauseMillis = 500L,
+                cardPauseMillis = 1_500L,
+                includedTags = listOf("basic", "greetings"),
+                repetitionMode = "FIRST_SIDE_AFTER_OTHER",
+            )
+            dataSource.updateDeckPlaybackSettings(initial.id, settings)
+
+            assertEquals(settings, dataSource.getDeckSummaries().single().settings)
+            assertEquals(settings, dataSource.getStudyDeck(initial.id)?.settings)
+        } finally {
+            dataSource.close()
+            context.deleteDatabase(databaseName)
+        }
+    }
+
+    @Test
+    fun `replacing same named deck keeps playback settings`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val databaseName = "test-${UUID.randomUUID()}.db"
+        val dataSource = SqliteDeckLocalDataSource(context, databaseName)
+        try {
+            dataSource.replaceDecks(listOf(LocalDeck("Italian", listOf(card("ciao")))))
+            val original = dataSource.getDeckSummaries().single()
+            val settings = LocalDeckPlaybackSettings(autoPlay = true, includedTags = listOf("basic"))
+            dataSource.updateDeckPlaybackSettings(original.id, settings)
+
+            dataSource.replaceDecks(listOf(LocalDeck("Italian", listOf(card("grazie")))))
+
+            val replaced = dataSource.getDeckSummaries().single()
+            assertEquals(original.id, replaced.id)
+            assertEquals(settings, replaced.settings)
         } finally {
             dataSource.close()
             context.deleteDatabase(databaseName)
