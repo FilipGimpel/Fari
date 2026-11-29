@@ -33,4 +33,8 @@ dependencies {
     implementation(libs.koin.compose.viewmodel)
     implementation(libs.apache.commons.compress)
     implementation(libs.sherpa.onnx.android)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(project(":core:testing"))
 }
