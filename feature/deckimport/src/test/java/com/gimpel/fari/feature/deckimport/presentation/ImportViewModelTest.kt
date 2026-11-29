@@ -61,6 +61,8 @@ class ImportViewModelTest {
         assertEquals(emptyList<ImportDeck>(), repository.saved)
 
         viewModel.onAction(ImportAction.SetTagExcluded("Italian", "hard", true))
+        viewModel.onAction(ImportAction.SetDeckLanguage("Italian", LanguageSide.FRONT, "en"))
+        viewModel.onAction(ImportAction.SetDeckLanguage("Italian", LanguageSide.BACK, "en"))
         assertEquals(1, viewModel.uiState.value.selectedCount)
         viewModel.onAction(ImportAction.ConfirmImport)
         advanceUntilIdle()
@@ -72,6 +74,7 @@ class ImportViewModelTest {
     private class RecordingDeckRepository : DeckRepository {
         var saved: List<ImportDeck> = emptyList()
         override fun observeLibrary(): Flow<List<DeckSummary>> = emptyFlow()
+        override suspend fun getStudyDeck(deckId: Long) = null
         override suspend fun saveImportedDecks(decks: List<ImportDeck>) { saved = decks }
     }
 }

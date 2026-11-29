@@ -21,7 +21,7 @@ class SqliteDeckLocalDataSourceTest {
             dataSource.replaceDecks(listOf(LocalDeck("Italian", listOf(card("ciao"), card("grazie")))))
             dataSource.replaceDecks(listOf(LocalDeck("Italian", listOf(card("arrivederci")))))
 
-            assertEquals(listOf(LocalDeckSummary("Italian", 1)), dataSource.getDeckSummaries())
+            assertEquals(listOf(LocalDeckSummary("Italian", 1, id = 1L)), dataSource.getDeckSummaries())
         } finally {
             dataSource.close()
             context.deleteDatabase(databaseName)

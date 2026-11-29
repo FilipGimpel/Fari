@@ -39,22 +39,23 @@ import com.gimpel.fari.core.designsystem.FariDimensions
 import com.gimpel.fari.core.designsystem.FariTheme
 
 @Composable
-fun LibraryRoute(onImport: () -> Unit) {
+fun LibraryRoute(onImport: () -> Unit, onDeckClick: (Long) -> Unit) {
     val viewModel: LibraryViewModel = koinViewModel()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    LibraryScreen(state = state, onImport = onImport, onAction = viewModel::onAction)
+    LibraryScreen(state = state, onImport = onImport, onDeckClick = onDeckClick, onAction = viewModel::onAction)
 }
 @Composable
 fun LibraryScreen(
     state: LibraryUiState,
     onImport: () -> Unit,
+    onDeckClick: (Long) -> Unit,
     onAction: (LibraryAction) -> Unit,
 ) {
     when {
         state.isLoading -> LoadingLibrary()
         state.errorMessage != null -> LibraryError(state.errorMessage, onRetry = { onAction(LibraryAction.Retry) })
         state.decks.isEmpty() -> EmptyStateScreen(onImportClick = onImport)
-        else -> ImportedLibraryScreen(state.decks, onImport)
+        else -> ImportedLibraryScreen(state.decks, onImport, onDeckClick)
     }
 }
 
@@ -78,7 +79,7 @@ private fun LibraryError(message: String, onRetry: () -> Unit) {
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
-private fun ImportedLibraryScreen(decks: List<DeckSummary>, onImportMore: () -> Unit) {
+private fun ImportedLibraryScreen(decks: List<DeckSummary>, onImportMore: () -> Unit, onDeckClick: (Long) -> Unit) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0),
@@ -96,6 +97,7 @@ private fun ImportedLibraryScreen(decks: List<DeckSummary>, onImportMore: () -> 
             Text("Your library", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.headlineLarge)
             decks.forEach { deck ->
                 Card(
+                    onClick = { onDeckClick(deck.id) },
                     modifier = Modifier.fillMaxWidth().border(FariDimensions.borderWidth, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.medium),
                     shape = MaterialTheme.shapes.medium,
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
@@ -135,7 +137,7 @@ private fun LibraryScreenDarkPreview() {
 @Preview(showBackground = true, name = "Library loading")
 @Composable
 private fun LibraryLoadingPreview() {
-    FariTheme { LibraryScreen(state = LibraryUiState(), onImport = {}, onAction = {}) }
+        FariTheme { LibraryScreen(state = LibraryUiState(), onImport = {}, onDeckClick = {}, onAction = {}) }
 }
 
 @Preview(showBackground = true, name = "Library error · Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
@@ -145,6 +147,7 @@ private fun LibraryErrorPreview() {
         LibraryScreen(
             state = LibraryUiState(isLoading = false, errorMessage = "The library could not be loaded."),
             onImport = {},
+            onDeckClick = {},
             onAction = {},
         )
     }
@@ -157,12 +160,13 @@ private fun LibraryPreviewContent(darkTheme: Boolean) {
             state = LibraryUiState(
                 isLoading = false,
                 decks = listOf(
-                    DeckSummary("Italian — Everyday phrases", cardCount = 128),
-                    DeckSummary("Italian — Food & cafés", cardCount = 76),
-                    DeckSummary("Japanese — First conversations", cardCount = 214),
+                    DeckSummary("English — Everyday phrases", cardCount = 128, id = 1),
+                    DeckSummary("English — Food & cafés", cardCount = 76, id = 2),
+                    DeckSummary("Polish — First conversations", cardCount = 214, id = 3),
                 ),
             ),
             onImport = {},
+            onDeckClick = {},
             onAction = {},
         )
     }

@@ -15,9 +15,11 @@ for this application and any modifications to eSpeak NG are available in this re
 
 ---
 
-## Kokoro-82M (Model Weights)
-- **Project:** https://huggingface.co/hexgrad/Kokoro-82M
-- **License:** Apache License 2.0
+## Supertonic 3 (Model Weights)
+- **Project:** https://huggingface.co/Supertone/supertonic-3
+- **Copyright:** Copyright (c) 2026 Supertone Inc.
+- **License:** OpenRAIL-M; see https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE
+- **Runtime package:** sherpa-onnx int8 model archive, downloaded on-device from https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models
 
 ---
 

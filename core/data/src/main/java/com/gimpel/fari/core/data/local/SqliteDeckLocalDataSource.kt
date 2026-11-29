@@ -18,7 +18,9 @@ class SqliteDeckLocalDataSource(
         db.execSQL(
             """CREATE TABLE decks (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-                name TEXT NOT NULL UNIQUE
+                name TEXT NOT NULL UNIQUE,
+                front_language_code TEXT,
+                back_language_code TEXT
             )""".trimIndent(),
         )
         db.execSQL(
@@ -34,21 +36,72 @@ class SqliteDeckLocalDataSource(
         db.execSQL("CREATE INDEX cards_deck_id_index ON cards(deck_id)")
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        db.execSQL("DROP TABLE IF EXISTS cards")
+        db.execSQL("DROP TABLE IF EXISTS decks")
+        onCreate(db)
+    }
 
     override fun getDeckSummaries(): List<LocalDeckSummary> {
         val result = mutableListOf<LocalDeckSummary>()
         readableDatabase.rawQuery(
-            """SELECT decks.name, COUNT(cards.id)
+            """SELECT decks.name, COUNT(cards.id), decks.id,
+                      decks.front_language_code, decks.back_language_code
                FROM decks LEFT JOIN cards ON cards.deck_id = decks.id
                GROUP BY decks.id ORDER BY decks.name COLLATE NOCASE""".trimIndent(),
             null,
         ).use { cursor ->
             while (cursor.moveToNext()) {
-                result += LocalDeckSummary(cursor.getString(0), cursor.getInt(1))
+                result += LocalDeckSummary(
+                    name = cursor.getString(0),
+                    cardCount = cursor.getInt(1),
+                    id = cursor.getLong(2),
+                    frontLanguageCode = cursor.getString(3),
+                    backLanguageCode = cursor.getString(4),
+                )
             }
         }
         return result
+    }
+
+    override fun getStudyDeck(deckId: Long): LocalStudyDeck? {
+        val deck = readableDatabase.query(
+            "decks",
+            arrayOf("id", "name", "front_language_code", "back_language_code"),
+            "id = ?",
+            arrayOf(deckId.toString()),
+            null,
+            null,
+            null,
+        ).use { cursor ->
+            if (!cursor.moveToFirst()) return null
+            LocalStudyDeck(
+                id = cursor.getLong(0),
+                name = cursor.getString(1),
+                frontLanguageCode = cursor.getString(2),
+                backLanguageCode = cursor.getString(3),
+                cards = emptyList(),
+            )
+        }
+        val cards = mutableListOf<LocalStudyCard>()
+        readableDatabase.query(
+            "cards",
+            arrayOf("id", "fields_json"),
+            "deck_id = ?",
+            arrayOf(deckId.toString()),
+            null,
+            null,
+            "id ASC",
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                val fields = JSONArray(cursor.getString(1))
+                cards += LocalStudyCard(
+                    id = cursor.getLong(0),
+                    fields = List(fields.length()) { index -> fields.optString(index) },
+                )
+            }
+        }
+        return deck.copy(cards = cards)
     }
 
     /** Replaces same-named decks atomically so retries do not duplicate cards. */
@@ -57,11 +110,14 @@ class SqliteDeckLocalDataSource(
         db.beginTransaction()
         try {
             decks.forEach { deck ->
-                val deckId = findDeckId(db, deck.name) ?: db.insertOrThrow(
-                    "decks",
-                    null,
-                    ContentValues().apply { put("name", deck.name) },
-                )
+                val existingId = findDeckId(db, deck.name)
+                val deckValues = ContentValues().apply {
+                    put("name", deck.name)
+                    put("front_language_code", deck.frontLanguageCode)
+                    put("back_language_code", deck.backLanguageCode)
+                }
+                val deckId = existingId ?: db.insertOrThrow("decks", null, deckValues)
+                if (existingId != null) db.update("decks", deckValues, "id = ?", arrayOf(deckId.toString()))
                 db.delete("cards", "deck_id = ?", arrayOf(deckId.toString()))
                 deck.cards.forEach { card ->
                     db.insertOrThrow(
@@ -94,6 +150,6 @@ class SqliteDeckLocalDataSource(
     ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else null }
 
     private companion object {
-        const val DATABASE_VERSION = 1
+        const val DATABASE_VERSION = 3
     }
 }

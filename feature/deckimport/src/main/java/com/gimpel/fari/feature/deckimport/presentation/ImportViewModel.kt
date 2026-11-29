@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gimpel.fari.core.domain.model.DeckImportSelection
 import com.gimpel.fari.core.domain.model.ImportFileLocation
+import com.gimpel.fari.core.domain.model.SupportedSpeechLanguages
 import com.gimpel.fari.feature.deckimport.domain.ConfirmDeckImportUseCase
 import com.gimpel.fari.feature.deckimport.domain.AvailableLanguage
 import com.gimpel.fari.feature.deckimport.domain.DetectLanguageUseCase
@@ -131,7 +132,14 @@ class ImportViewModel(
                     )
                 }
                 _uiState.value = ImportUiState(
-                    decks = decks.map(::DeckImportSelection),
+                    decks = decks.map { deck ->
+                        val languages = languageSuggestions[deck.name]
+                        DeckImportSelection(
+                            deck = deck,
+                            frontLanguageCode = languages?.frontCode,
+                            backLanguageCode = languages?.backCode,
+                        )
+                    },
                     languageSuggestions = languageSuggestions,
                     availableLanguages = availableLanguages,
                 )
@@ -149,7 +157,7 @@ class ImportViewModel(
         val text = samples.filter(String::isNotBlank).take(30).joinToString(" ")
         if (text.isBlank()) return null
         return try {
-            detectLanguage(text)
+            detectLanguage(text)?.takeIf { code -> availableLanguages.any { it.code == code } }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -160,6 +168,22 @@ class ImportViewModel(
     private fun saveSelection() {
         val selection = _uiState.value.decks
         if (selection.none { it.enabled && it.selectedNotes.isNotEmpty() }) return
+        val unconfiguredDeck = selection.firstOrNull { deckSelection ->
+            if (!deckSelection.enabled || deckSelection.selectedNotes.isEmpty()) return@firstOrNull false
+            val notes = deckSelection.selectedNotes
+            val hasFrontText = notes.any { it.fields.getOrNull(0).orEmpty().isNotBlank() }
+            val hasBackText = notes.any { it.fields.getOrNull(1).orEmpty().isNotBlank() }
+            (hasFrontText && deckSelection.frontLanguageCode !in SUPPORTED_SPEECH_LANGUAGES) ||
+                (hasBackText && deckSelection.backLanguageCode !in SUPPORTED_SPEECH_LANGUAGES)
+        }
+        if (unconfiguredDeck != null) {
+            _uiState.update {
+                it.copy(
+                    errorMessage = "Choose a supported language for each non-empty side of ${unconfiguredDeck.deck.name} before importing.",
+                )
+            }
+            return
+        }
         _uiState.update { it.copy(isSaving = true, errorMessage = null) }
         viewModelScope.launch {
             try {
@@ -186,5 +210,9 @@ class ImportViewModel(
 
     private fun emitEffect(effect: ImportEffect) {
         viewModelScope.launch { effectChannel.send(effect) }
+    }
+
+    private companion object {
+        val SUPPORTED_SPEECH_LANGUAGES = SupportedSpeechLanguages.codes
     }
 }

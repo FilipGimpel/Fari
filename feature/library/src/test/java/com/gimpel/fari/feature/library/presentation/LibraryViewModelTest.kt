@@ -36,6 +36,7 @@ class LibraryViewModelTest {
 
     private class FakeDeckRepository(private val library: Flow<List<DeckSummary>>) : DeckRepository {
         override fun observeLibrary(): Flow<List<DeckSummary>> = library
+        override suspend fun getStudyDeck(deckId: Long) = null
         override suspend fun saveImportedDecks(decks: List<ImportDeck>) = Unit
     }
 }

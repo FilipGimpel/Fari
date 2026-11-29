@@ -19,6 +19,7 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        maven { url = uri("https://jitpack.io") }
     }
 }
 
@@ -31,4 +32,5 @@ include(
     ":core:testing",
     ":feature:deckimport",
     ":feature:library",
+    ":feature:study",
 )

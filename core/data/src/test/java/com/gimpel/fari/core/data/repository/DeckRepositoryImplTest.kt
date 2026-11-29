@@ -35,6 +35,8 @@ class DeckRepositoryImplTest {
 
         override fun getDeckSummaries() = decks.map { LocalDeckSummary(it.name, it.cards.size) }
 
+        override fun getStudyDeck(deckId: Long) = null
+
         override fun replaceDecks(decks: List<LocalDeck>) {
             this.decks = decks
         }

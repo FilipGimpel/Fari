@@ -1,5 +1,7 @@
 package com.gimpel.fari.feature.deckimport.domain
 
+import com.gimpel.fari.core.domain.model.SupportedSpeechLanguages
+
 data class AvailableLanguage(
     val code: String,
     val name: String,
@@ -7,12 +9,47 @@ data class AvailableLanguage(
 )
 
 class GetAvailableLanguagesUseCase {
-    operator fun invoke(): List<AvailableLanguage> = listOf(
-        AvailableLanguage(code = "la", name = "Latin", flag = "🏛️"),
-        AvailableLanguage(code = "en", name = "English", flag = "🇬🇧"),
-        AvailableLanguage(code = "it", name = "Italian", flag = "🇮🇹"),
-        AvailableLanguage(code = "es", name = "Spanish", flag = "🇪🇸"),
-        AvailableLanguage(code = "fr", name = "French", flag = "🇫🇷"),
-        AvailableLanguage(code = "de", name = "German", flag = "🇩🇪"),
-    )
+    operator fun invoke(): List<AvailableLanguage> = SupportedSpeechLanguages.all.map { language ->
+        AvailableLanguage(
+            code = language.code,
+            name = language.name,
+            flag = LANGUAGE_FLAGS.getValue(language.code),
+        )
+    }
+
+    private companion object {
+        val LANGUAGE_FLAGS = mapOf(
+            "ar" to "🇸🇦",
+            "bg" to "🇧🇬",
+            "hr" to "🇭🇷",
+            "cs" to "🇨🇿",
+            "da" to "🇩🇰",
+            "nl" to "🇳🇱",
+            "en" to "🇬🇧",
+            "et" to "🇪🇪",
+            "fi" to "🇫🇮",
+            "fr" to "🇫🇷",
+            "de" to "🇩🇪",
+            "el" to "🇬🇷",
+            "hi" to "🇮🇳",
+            "hu" to "🇭🇺",
+            "id" to "🇮🇩",
+            "it" to "🇮🇹",
+            "ja" to "🇯🇵",
+            "ko" to "🇰🇷",
+            "lv" to "🇱🇻",
+            "lt" to "🇱🇹",
+            "pl" to "🇵🇱",
+            "pt" to "🇵🇹",
+            "ro" to "🇷🇴",
+            "ru" to "🇷🇺",
+            "sk" to "🇸🇰",
+            "sl" to "🇸🇮",
+            "es" to "🇪🇸",
+            "sv" to "🇸🇪",
+            "tr" to "🇹🇷",
+            "uk" to "🇺🇦",
+            "vi" to "🇻🇳",
+        )
+    }
 }

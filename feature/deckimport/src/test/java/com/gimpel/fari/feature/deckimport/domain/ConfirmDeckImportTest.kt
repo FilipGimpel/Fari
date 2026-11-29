@@ -50,6 +50,7 @@ class ConfirmDeckImportTest {
     private class RecordingDeckRepository : DeckRepository {
         var saved: List<ImportDeck> = emptyList()
         override fun observeLibrary(): Flow<List<DeckSummary>> = emptyFlow()
+        override suspend fun getStudyDeck(deckId: Long) = null
         override suspend fun saveImportedDecks(decks: List<ImportDeck>) { saved = decks }
     }
 }

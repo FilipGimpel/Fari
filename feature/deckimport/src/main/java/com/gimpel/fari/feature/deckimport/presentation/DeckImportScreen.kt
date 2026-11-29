@@ -164,11 +164,16 @@ fun DeckImportScreen(
                 Spacer(Modifier.weight(1f))
                 Text("${state.enabledDeckCount} of ${state.decks.size} enabled", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
             }
+            Text(
+                "Supertonic 3 speech is available for 31 languages. Choose a language for each card side.",
+                modifier = Modifier.padding(horizontal = FariDimensions.space2),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+            )
             state.decks.forEach { selection ->
                 DeckChoiceCard(
                     selection = selection,
                     availableLanguages = state.availableLanguages,
-                    languageSuggestions = state.languageSuggestions[selection.deck.name],
                     onEnabledChange = { enabled -> onAction(ImportAction.SetDeckEnabled(selection.deck.name, enabled)) },
                     onCustomize = { onAction(ImportAction.EditTagRules(selection.deck.name)) },
                     onLanguageClick = { side -> onAction(ImportAction.EditLanguage(selection.deck.name, side)) },
@@ -371,7 +376,6 @@ private fun LanguageSelectionSheet(
 private fun DeckChoiceCard(
     selection: DeckImportSelection,
     availableLanguages: List<AvailableLanguage>,
-    languageSuggestions: DeckLanguageSuggestions?,
     onEnabledChange: (Boolean) -> Unit,
     onCustomize: () -> Unit,
     onLanguageClick: (LanguageSide) -> Unit,
@@ -379,9 +383,9 @@ private fun DeckChoiceCard(
     val deck = selection.deck
     val enabled = selection.enabled
     val importedCount = selection.selectedNotes.size
-    val frontLanguage = (selection.frontLanguageCode ?: languageSuggestions?.frontCode)
+    val frontLanguage = selection.frontLanguageCode
         ?.let { code -> availableLanguages.firstOrNull { it.code == code } }
-    val backLanguage = (selection.backLanguageCode ?: languageSuggestions?.backCode)
+    val backLanguage = selection.backLanguageCode
         ?.let { code -> availableLanguages.firstOrNull { it.code == code } }
     Card(
         modifier = Modifier.fillMaxWidth().alpha(if (enabled) 1f else .55f).border(FariDimensions.borderWidth, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.small),

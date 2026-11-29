@@ -8,7 +8,13 @@ class ConfirmDeckImportUseCase(private val repository: DeckRepository) {
     suspend operator fun invoke(selections: List<DeckImportSelection>): List<ImportDeck> {
         val decksToSave = selections
             .filter(DeckImportSelection::enabled)
-            .map { selection -> selection.deck.copy(notes = selection.selectedNotes) }
+            .map { selection ->
+                selection.deck.copy(
+                    notes = selection.selectedNotes,
+                    frontLanguageCode = selection.frontLanguageCode,
+                    backLanguageCode = selection.backLanguageCode,
+                )
+            }
             .filter { deck -> deck.notes.isNotEmpty() }
         require(decksToSave.isNotEmpty()) { "Select at least one note to import." }
         repository.saveImportedDecks(decksToSave)

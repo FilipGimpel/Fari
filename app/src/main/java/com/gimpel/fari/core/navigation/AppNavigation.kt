@@ -9,6 +9,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.gimpel.fari.feature.deckimport.presentation.DeckImportRoute
 import com.gimpel.fari.feature.library.presentation.LibraryRoute
+import com.gimpel.fari.feature.study.presentation.StudyRoute
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -16,6 +17,9 @@ private data object LibraryKey : NavKey
 
 @Serializable
 private data object ImportKey : NavKey
+
+@Serializable
+private data class StudyKey(val deckId: Long) : NavKey
 
 @Composable
 fun AppNavigation() {
@@ -30,10 +34,19 @@ fun AppNavigation() {
         entryProvider = { key ->
             when (key) {
                 LibraryKey -> NavEntry(key) {
-                    LibraryRoute(onImport = { backStack.add(ImportKey) })
+                    LibraryRoute(
+                        onImport = { backStack.add(ImportKey) },
+                        onDeckClick = { deckId -> backStack.add(StudyKey(deckId)) },
+                    )
                 }
                 ImportKey -> NavEntry(key) {
                     DeckImportRoute(onNavigateBack = { if (backStack.size > 1) backStack.removeLastOrNull() })
+                }
+                is StudyKey -> NavEntry(key) {
+                    StudyRoute(
+                        deckId = key.deckId,
+                        onNavigateBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
+                    )
                 }
                 else -> error("Unknown navigation key: $key")
             }
