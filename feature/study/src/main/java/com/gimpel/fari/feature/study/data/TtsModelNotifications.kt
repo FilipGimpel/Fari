@@ -154,6 +154,6 @@ object TtsModelNotifications {
 class RetrySupertonicModelReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         NotificationManagerCompat.from(context).cancel(TtsModelNotifications.RESULT_NOTIFICATION_ID)
-        SupertonicModelWork.enqueue(context, ExistingWorkPolicy.REPLACE)
+        InstallSupertonicModelWork.enqueue(context, ExistingWorkPolicy.REPLACE)
     }
 }

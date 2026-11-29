@@ -32,7 +32,7 @@ internal class SupertonicModelStore(
 
     init {
         scope.launch {
-            workManager.getWorkInfosForUniqueWorkFlow(SupertonicModelWork.WORK_NAME).collect { workInfos ->
+            workManager.getWorkInfosForUniqueWorkFlow(InstallSupertonicModelWork.WORK_NAME).collect { workInfos ->
                 mutableStatus.value = statusFor(workInfos)
             }
         }
@@ -47,7 +47,7 @@ internal class SupertonicModelStore(
             return@withLock
         }
         mutableStatus.value = TtsModelStatus.Downloading(progress = null)
-        SupertonicModelWork.enqueue(appContext, ExistingWorkPolicy.REPLACE)
+        InstallSupertonicModelWork.enqueue(appContext, ExistingWorkPolicy.REPLACE)
     }
 
     fun installedModelDirectory(): File? = SupertonicModelFiles.installedDirectory(appContext)
@@ -57,7 +57,7 @@ internal class SupertonicModelStore(
 
     private fun statusFor(workInfos: List<WorkInfo>): TtsModelStatus {
         if (SupertonicModelFiles.isInstalled(appContext)) return TtsModelStatus.Ready
-        val runTag = SupertonicModelWork.currentRunTag(appContext)
+        val runTag = InstallSupertonicModelWork.currentRunTag(appContext)
         val currentRun = if (runTag == null) emptyList() else workInfos.filter { runTag in it.tags }
         if (currentRun.isEmpty()) {
             return mutableStatus.value.takeIf {
@@ -67,14 +67,14 @@ internal class SupertonicModelStore(
 
         val failedWork = currentRun.firstOrNull { it.state == WorkInfo.State.FAILED }
         if (failedWork != null) {
-            val message = failedWork.outputData.getString(SupertonicModelWork.KEY_ERROR_MESSAGE)
+            val message = failedWork.outputData.getString(InstallSupertonicModelWork.KEY_ERROR_MESSAGE)
                 ?.takeIf(String::isNotBlank)
                 ?: "The voice model could not be prepared."
             return TtsModelStatus.Failed(message)
         }
 
-        val download = currentRun.firstOrNull { SupertonicModelWork.DOWNLOAD_TAG in it.tags }
-        val extraction = currentRun.firstOrNull { SupertonicModelWork.EXTRACTION_TAG in it.tags }
+        val download = currentRun.firstOrNull { InstallSupertonicModelWork.DOWNLOAD_TAG in it.tags }
+        val extraction = currentRun.firstOrNull { InstallSupertonicModelWork.EXTRACTION_TAG in it.tags }
         if (download?.state == WorkInfo.State.ENQUEUED || download?.state == WorkInfo.State.RUNNING) {
             return TtsModelStatus.Downloading(download.progress.progressFraction())
         }
@@ -90,8 +90,8 @@ internal class SupertonicModelStore(
     }
 
     private fun androidx.work.Data.progressFraction(): Float? {
-        val total = getLong(SupertonicModelWork.KEY_TOTAL_BYTES, -1L)
-        val done = getLong(SupertonicModelWork.KEY_DONE_BYTES, 0L)
+        val total = getLong(InstallSupertonicModelWork.KEY_TOTAL_BYTES, -1L)
+        val done = getLong(InstallSupertonicModelWork.KEY_DONE_BYTES, 0L)
         return if (total > 0L) (done.toFloat() / total).coerceIn(0f, 1f) else null
     }
 }
