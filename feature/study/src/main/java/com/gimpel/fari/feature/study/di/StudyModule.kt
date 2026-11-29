@@ -4,6 +4,7 @@ import com.gimpel.fari.feature.study.data.SupertonicModelStore
 import com.gimpel.fari.feature.study.data.SherpaSupertonicSpeechSynthesizer
 import com.gimpel.fari.feature.study.data.TtsAudioCache
 import com.gimpel.fari.feature.study.domain.DownloadTtsModelUseCase
+import com.gimpel.fari.feature.study.domain.CreateStudySessionUseCase
 import com.gimpel.fari.feature.study.domain.GetStudyDeckUseCase
 import com.gimpel.fari.feature.study.domain.ObserveTtsModelStatusUseCase
 import com.gimpel.fari.feature.study.domain.SpeakStudyTextUseCase
@@ -35,6 +36,7 @@ val studyModule = module {
         )
     }
     factory { GetStudyDeckUseCase(get()) }
+    factory { CreateStudySessionUseCase() }
     factory { ObserveTtsModelStatusUseCase(get()) }
     factory { DownloadTtsModelUseCase(get()) }
     factory { SpeakStudyTextUseCase(get()) }
@@ -42,6 +44,7 @@ val studyModule = module {
         StudyViewModel(
             deckId = parameters.get(),
             getStudyDeck = get(),
+            createStudySession = get(),
             observeModelStatus = get(),
             downloadModel = get(),
             speakText = get(),

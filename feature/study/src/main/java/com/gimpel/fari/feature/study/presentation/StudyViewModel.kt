@@ -5,36 +5,47 @@ import androidx.lifecycle.viewModelScope
 import com.gimpel.fari.core.domain.model.StudyCard
 import com.gimpel.fari.core.domain.model.StudyDeck
 import com.gimpel.fari.core.domain.model.SupportedSpeechLanguages
+import com.gimpel.fari.feature.study.domain.CreateStudySessionUseCase
 import com.gimpel.fari.feature.study.domain.DownloadTtsModelUseCase
 import com.gimpel.fari.feature.study.domain.GetStudyDeckUseCase
 import com.gimpel.fari.feature.study.domain.ObserveTtsModelStatusUseCase
 import com.gimpel.fari.feature.study.domain.SpeakStudyTextUseCase
+import com.gimpel.fari.feature.study.domain.StudySession
+import com.gimpel.fari.feature.study.domain.StudySide
+import com.gimpel.fari.feature.study.domain.StudyStep
 import com.gimpel.fari.feature.study.domain.TtsModelStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.coroutines.coroutineContext
 
 data class StudyUiState(
     val isLoading: Boolean = true,
     val deck: StudyDeck? = null,
-    val cardIndex: Int = 0,
-    val isBackVisible: Boolean = false,
+    val session: StudySession? = null,
+    val currentStepIndex: Int = 0,
     val modelStatus: TtsModelStatus = TtsModelStatus.Missing,
     val isSpeaking: Boolean = false,
+    val isAutoPlaying: Boolean = false,
     val errorMessage: String? = null,
 ) {
-    val currentCard: StudyCard? get() = deck?.cards?.getOrNull(cardIndex)
+    val currentStep: StudyStep? get() = session?.steps?.getOrNull(currentStepIndex)
+    val currentCard: StudyCard? get() = currentStep?.let { session?.cards?.getOrNull(it.cardIndex) }
+    val isBackVisible: Boolean get() = currentStep?.side == StudySide.BACK
+    val cardIndex: Int get() = currentStep?.cardIndex ?: 0
 }
 
 sealed interface StudyAction {
-    data object RevealBack : StudyAction
-    data object NextCard : StudyAction
-    data object PreviousCard : StudyAction
+    data object NextStep : StudyAction
+    data object PreviousStep : StudyAction
     data object Replay : StudyAction
     data object StopSpeech : StudyAction
     data object DownloadModel : StudyAction
@@ -43,6 +54,7 @@ sealed interface StudyAction {
 class StudyViewModel(
     private val deckId: Long,
     private val getStudyDeck: GetStudyDeckUseCase,
+    private val createStudySession: CreateStudySessionUseCase,
     private val observeModelStatus: ObserveTtsModelStatusUseCase,
     private val downloadModel: DownloadTtsModelUseCase,
     private val speakText: SpeakStudyTextUseCase,
@@ -50,16 +62,17 @@ class StudyViewModel(
     private val mutableState = MutableStateFlow(StudyUiState())
     val uiState: StateFlow<StudyUiState> = mutableState.asStateFlow()
     private var loadJob: Job? = null
+    private var autoPlayJob: Job? = null
     private var speechJob: Job? = null
     private var speechGeneration = 0L
+    private var autoPlaySuppressed = false
+    private var autoPlayConsumed = false
 
     init {
         viewModelScope.launch {
             observeModelStatus().collect { status ->
                 mutableState.update { it.copy(modelStatus = status) }
-                if (status is TtsModelStatus.Ready && mutableState.value.currentCard != null) {
-                    speakCurrentSide(force = false)
-                }
+                if (status is TtsModelStatus.Ready) startAutoPlayIfReady()
             }
         }
         loadDeck()
@@ -67,23 +80,17 @@ class StudyViewModel(
 
     fun onAction(action: StudyAction) {
         when (action) {
-            StudyAction.RevealBack -> {
-                val card = mutableState.value.currentCard ?: return
-                stopSpeech()
-                if (card.backText.isBlank()) {
-                    mutableState.update { it.copy(isBackVisible = true, errorMessage = "This card has no back text.") }
-                } else {
-                    mutableState.update { it.copy(isBackVisible = true, errorMessage = null) }
-                    speakCurrentSide(force = true)
-                }
-            }
-            StudyAction.NextCard -> moveCard(1)
-            StudyAction.PreviousCard -> moveCard(-1)
+            StudyAction.NextStep -> moveStep(1)
+            StudyAction.PreviousStep -> moveStep(-1)
             StudyAction.Replay -> {
-                stopSpeech()
-                speakCurrentSide(force = true)
+                stopForManualAction()
+                playCurrentStepManually()
             }
-            StudyAction.StopSpeech -> stopSpeech()
+            StudyAction.StopSpeech -> {
+                autoPlaySuppressed = true
+                cancelAutoPlay()
+                stopSpeech()
+            }
             StudyAction.DownloadModel -> downloadVoiceModel()
         }
     }
@@ -92,23 +99,24 @@ class StudyViewModel(
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             try {
-                val deck = getStudyDeck(deckId)
+                val loadedDeck = getStudyDeck(deckId)
+                if (loadedDeck == null) {
+                    mutableState.update {
+                        it.copy(isLoading = false, deck = null, session = null, errorMessage = "This deck could not be found.")
+                    }
+                    return@launch
+                }
+                val session = createStudySession(loadedDeck)
                 mutableState.update {
                     it.copy(
                         isLoading = false,
-                        deck = deck,
-                        cardIndex = 0,
-                        isBackVisible = false,
-                        errorMessage = when {
-                            deck == null -> "This deck could not be found."
-                            deck.cards.isEmpty() -> "This deck has no cards to study."
-                            else -> null
-                        },
+                        deck = loadedDeck.copy(cards = session.cards),
+                        session = session,
+                        currentStepIndex = 0,
+                        errorMessage = if (session.steps.isEmpty()) "This deck has no cards to study." else null,
                     )
                 }
-                if (deck?.cards?.isNotEmpty() == true && mutableState.value.modelStatus is TtsModelStatus.Ready) {
-                    speakCurrentSide(force = false)
-                }
+                startAutoPlayIfReady()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -119,15 +127,141 @@ class StudyViewModel(
         }
     }
 
-    private fun moveCard(delta: Int) {
+    private fun startAutoPlayIfReady() {
         val state = mutableState.value
-        val cardCount = state.deck?.cards?.size ?: return
-        if (cardCount == 0) return
-        val newIndex = (state.cardIndex + delta).coerceIn(0, cardCount - 1)
-        if (newIndex == state.cardIndex) return
+        if (state.isLoading || state.modelStatus !is TtsModelStatus.Ready) return
+        if (state.deck?.settings?.autoPlay != true || state.session?.steps.isNullOrEmpty()) return
+        if (autoPlaySuppressed || autoPlayConsumed || autoPlayJob?.isActive == true) return
+
+        autoPlayConsumed = true
+        autoPlayJob = viewModelScope.launch {
+            val job = currentCoroutineContext()[Job]
+            mutableState.update { it.copy(isAutoPlaying = true, errorMessage = null) }
+            try {
+                playSession()
+            } finally {
+                if (autoPlayJob === job) {
+                    autoPlayJob = null
+                    mutableState.update { it.copy(isAutoPlaying = false, isSpeaking = false) }
+                }
+            }
+        }
+    }
+
+    private suspend fun playSession() {
+        val session = mutableState.value.session ?: return
+        var previousSpokenStep: StudyStep? = null
+        for (index in mutableState.value.currentStepIndex until session.steps.size) {
+            if (!coroutineContext.isActive) return
+            val step = session.steps[index]
+            val text = textFor(step, session) ?: return
+            if (text.isBlank()) {
+                mutableState.update { it.copy(currentStepIndex = index) }
+                continue
+            }
+
+            previousSpokenStep?.let { previous ->
+                val sameCard = previous.cardIndex == step.cardIndex
+                val pauseMillis = if (sameCard) {
+                    mutableState.value.deck?.settings?.sidePauseMillis ?: 0L
+                } else {
+                    mutableState.value.deck?.settings?.cardPauseMillis ?: 0L
+                }
+                if (pauseMillis > 0L) delay(pauseMillis)
+            }
+
+            mutableState.update { it.copy(currentStepIndex = index, errorMessage = null) }
+            if (!speakStep(step, session)) return
+            previousSpokenStep = step
+        }
+    }
+
+    private suspend fun speakStep(step: StudyStep, session: StudySession): Boolean {
+        val text = textFor(step, session) ?: return false
+        if (text.isBlank()) return true
+        val languageCode = languageFor(step)
+        if (languageCode !in SUPPORTED_LANGUAGE_CODES) {
+            mutableState.update {
+                it.copy(
+                    isSpeaking = false,
+                    errorMessage = "Set this side to a supported language in the deck import settings to use Supertonic 3 speech.",
+                )
+            }
+            return false
+        }
+
+        val request = ++speechGeneration
+        mutableState.update { it.copy(isSpeaking = true, errorMessage = null) }
+        return try {
+            speakText(text, languageCode!!)
+            true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            if (speechGeneration == request) {
+                mutableState.update {
+                    it.copy(errorMessage = error.message ?: "Speech could not be played.")
+                }
+            }
+            false
+        } finally {
+            if (speechGeneration == request) mutableState.update { it.copy(isSpeaking = false) }
+        }
+    }
+
+    private fun textFor(step: StudyStep, session: StudySession): String? {
+        val card = session.cards.getOrNull(step.cardIndex) ?: return null
+        return if (step.side == StudySide.BACK) card.backText else card.frontText
+    }
+
+    private fun languageFor(step: StudyStep): String? =
+        if (step.side == StudySide.BACK) mutableState.value.deck?.backLanguageCode
+        else mutableState.value.deck?.frontLanguageCode
+
+    private fun moveStep(delta: Int) {
+        stopForManualAction()
+        val state = mutableState.value
+        val steps = state.session?.steps.orEmpty()
+        if (steps.isEmpty()) return
+        val newIndex = (state.currentStepIndex + delta).coerceIn(0, steps.lastIndex)
+        mutableState.update { it.copy(currentStepIndex = newIndex, errorMessage = null) }
+        if (state.modelStatus is TtsModelStatus.Ready) playCurrentStepManually()
+    }
+
+    private fun stopForManualAction() {
+        autoPlaySuppressed = true
+        cancelAutoPlay()
         stopSpeech()
-        mutableState.update { it.copy(cardIndex = newIndex, isBackVisible = false, isSpeaking = false, errorMessage = null) }
-        speakCurrentSide(force = false)
+    }
+
+    private fun playCurrentStepManually() {
+        val state = mutableState.value
+        val session = state.session ?: return
+        val step = state.currentStep ?: return
+        if (state.modelStatus !is TtsModelStatus.Ready) return
+        speechJob?.cancel()
+        speechGeneration++
+        speechJob = viewModelScope.launch {
+            try {
+                speakStep(step, session)
+            } finally {
+                if (speechJob === currentCoroutineContext()[Job]) speechJob = null
+            }
+        }
+    }
+
+    private fun cancelAutoPlay() {
+        autoPlayJob?.cancel()
+        autoPlayJob = null
+        mutableState.update { it.copy(isAutoPlaying = false) }
+    }
+
+    private fun stopSpeech() {
+        speechGeneration++
+        speechJob?.cancel()
+        speechJob = null
+        speakText.stop()
+        mutableState.update { it.copy(isSpeaking = false) }
     }
 
     private fun downloadVoiceModel() {
@@ -148,55 +282,9 @@ class StudyViewModel(
         }
     }
 
-    private fun speakCurrentSide(force: Boolean) {
-        val state = mutableState.value
-        val card = state.currentCard ?: return
-        if (state.modelStatus !is TtsModelStatus.Ready) return
-        val languageCode = if (state.isBackVisible) state.deck?.backLanguageCode else state.deck?.frontLanguageCode
-        val text = if (state.isBackVisible) card.backText else card.frontText
-        if (text.isBlank()) return
-        if (languageCode !in SUPPORTED_LANGUAGE_CODES) {
-            mutableState.update {
-                it.copy(
-                    isSpeaking = false,
-                    errorMessage = "Set this side to a supported language in the deck import settings to use Supertonic 3 speech.",
-                )
-            }
-            return
-        }
-        if (!force && mutableState.value.isSpeaking) return
-        val request = ++speechGeneration
-        mutableState.update { it.copy(isSpeaking = true, errorMessage = null) }
-        speechJob = viewModelScope.launch {
-            try {
-                speakText(text, languageCode!!)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                if (speechGeneration == request) {
-                    mutableState.update {
-                        it.copy(errorMessage = error.message ?: "Speech could not be played.")
-                    }
-                }
-            } finally {
-                if (speechGeneration == request) {
-                    mutableState.update { it.copy(isSpeaking = false) }
-                    speechJob = null
-                }
-            }
-        }
-    }
-
-    private fun stopSpeech() {
-        speechGeneration++
-        speechJob?.cancel()
-        speechJob = null
-        speakText.stop()
-        mutableState.update { it.copy(isSpeaking = false) }
-    }
-
     override fun onCleared() {
         speechGeneration++
+        autoPlayJob?.cancel()
         speechJob?.cancel()
         speakText.release()
     }

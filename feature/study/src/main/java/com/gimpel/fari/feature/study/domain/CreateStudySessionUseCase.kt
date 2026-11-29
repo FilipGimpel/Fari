@@ -6,7 +6,7 @@ import com.gimpel.fari.core.domain.model.SideOrder
 import com.gimpel.fari.core.domain.model.StudyDeck
 import kotlin.random.Random
 
-internal class CreateStudySessionUseCase {
+class CreateStudySessionUseCase {
     operator fun invoke(deck: StudyDeck, random: Random = Random.Default): StudySession {
         val settings = deck.settings
         val matchingCards = if (settings.includedTags.isEmpty()) {
