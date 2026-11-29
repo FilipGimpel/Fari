@@ -13,7 +13,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 internal object SupertonicModelFiles {
-    private const val MODEL_VERSION = "supertonic-3-int8-2026-05-11"
+    const val MODEL_VERSION = "supertonic-3-int8-2026-05-11"
     private const val MODEL_DIRECTORY = "sherpa-onnx-supertonic-3-tts-int8-2026-05-11"
     private const val MODEL_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2"
     private const val MAX_ARCHIVE_BYTES = 500_000_000L

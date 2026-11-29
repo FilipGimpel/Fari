@@ -22,7 +22,9 @@ import java.util.concurrent.atomic.AtomicReference
 
 internal class SherpaSupertonicSpeechSynthesizer(
     private val modelStore: SupertonicModelStore,
+    private val audioCache: TtsAudioCache,
     private val workerDispatcher: CoroutineDispatcher,
+    private val playbackDispatcher: CoroutineDispatcher,
 ) : SpeechSynthesizer {
     private val synthesisMutex = Mutex()
     private val requestGeneration = AtomicLong(0)
@@ -41,21 +43,42 @@ internal class SherpaSupertonicSpeechSynthesizer(
         try {
             val generation = requestGeneration.incrementAndGet()
             synthesisMutex.withLock {
-                val engine = withContext(workerDispatcher) { getEngine() }
-                val audio = withContext(workerDispatcher) {
-                    engine.generateWithConfig(
-                        text = text,
-                        config = GenerationConfig(
-                            sid = DEFAULT_SPEAKER_ID,
-                            speed = SPEECH_SPEED,
-                            numSteps = DIFFUSION_STEPS,
-                            extra = mapOf("lang" to languageCode),
-                        ),
+                val cacheKey = audioCache.keyFor(
+                    text = text,
+                    languageCode = languageCode,
+                    modelVersion = SupertonicModelFiles.MODEL_VERSION,
+                    speakerId = DEFAULT_SPEAKER_ID,
+                    speed = SPEECH_SPEED,
+                    steps = DIFFUSION_STEPS,
+                )
+                var audio = audioCache.read(cacheKey)
+                if (audio == null) {
+                    val engine = withContext(workerDispatcher) { getEngine() }
+                    val generated = withContext(workerDispatcher) {
+                        engine.generateWithConfig(
+                            text = text,
+                            config = GenerationConfig(
+                                sid = DEFAULT_SPEAKER_ID,
+                                speed = SPEECH_SPEED,
+                                numSteps = DIFFUSION_STEPS,
+                                extra = mapOf("lang" to languageCode),
+                            ),
+                        )
+                    }
+                    currentCoroutineContext().ensureActive()
+                    if (requestGeneration.get() != generation) return
+                    val pcmSamples = withContext(workerDispatcher) { generated.samples.toPcm16() }
+                    audio = CachedPcmAudio(
+                        sampleRate = generated.sampleRate,
+                        samples = pcmSamples,
                     )
+                    audioCache.write(cacheKey, audio)
                 }
                 currentCoroutineContext().ensureActive()
                 if (requestGeneration.get() != generation) return
-                play(audio.samples, audio.sampleRate, generation)
+                withContext(playbackDispatcher) {
+                    play(audio.samples, audio.sampleRate, generation)
+                }
             }
         } finally {
             leaveSpeak()
@@ -122,7 +145,7 @@ internal class SherpaSupertonicSpeechSynthesizer(
         engineToRelease?.release()
     }
 
-    private suspend fun play(samples: FloatArray, sampleRate: Int, generation: Long) {
+    private suspend fun play(samples: ShortArray, sampleRate: Int, generation: Long) {
         val minimumBufferSize = AudioTrack.getMinBufferSize(
             sampleRate,
             AudioFormat.CHANNEL_OUT_MONO,
@@ -148,15 +171,11 @@ internal class SherpaSupertonicSpeechSynthesizer(
         activeTrack.set(track)
         try {
             track.play()
-            val pcm = ShortArray(PCM_CHUNK_SIZE)
             var offset = 0
             while (offset < samples.size && requestGeneration.get() == generation) {
                 currentCoroutineContext().ensureActive()
-                val count = minOf(pcm.size, samples.size - offset)
-                for (i in 0 until count) {
-                    pcm[i] = (samples[offset + i].coerceIn(-1f, 1f) * Short.MAX_VALUE).toInt().toShort()
-                }
-                val written = track.write(pcm, 0, count, AudioTrack.WRITE_BLOCKING)
+                val count = minOf(PCM_CHUNK_SIZE, samples.size - offset)
+                val written = track.write(samples, offset, count, AudioTrack.WRITE_BLOCKING)
                 if (written < 0 && requestGeneration.get() != generation) break
                 check(written > 0) { "Audio playback failed." }
                 offset += written
@@ -166,6 +185,10 @@ internal class SherpaSupertonicSpeechSynthesizer(
             runCatching { track.stop() }
             track.release()
         }
+    }
+
+    private fun FloatArray.toPcm16() = ShortArray(size) { index ->
+        (this[index].coerceIn(-1f, 1f) * Short.MAX_VALUE).toInt().toShort()
     }
 
     private companion object {
