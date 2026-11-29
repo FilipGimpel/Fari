@@ -16,6 +16,7 @@ import com.gimpel.fari.feature.deckimport.domain.PrepareAnkiImportUseCase
 import com.gimpel.fari.feature.deckimport.domain.TextLanguageIdentifier
 import com.gimpel.fari.feature.deckimport.presentation.ImportViewModel
 import com.gimpel.fari.feature.library.presentation.LibraryViewModel
+import com.gimpel.fari.feature.library.domain.UpdateDeckPlaybackSettingsUseCase
 import com.gimpel.fari.feature.study.di.studyModule
 import kotlinx.coroutines.Dispatchers
 import org.koin.android.ext.koin.androidContext
@@ -40,11 +41,12 @@ private val domainModule = module {
     factory { ConfirmDeckImportUseCase(get()) }
     factory { GetAvailableLanguagesUseCase() }
     factory { DetectLanguageUseCase(get()) }
+    factory { UpdateDeckPlaybackSettingsUseCase(get()) }
 }
 
 private val presentationModule = module {
     viewModel { ImportViewModel(get(), get(), get(), get()) }
-    viewModel { LibraryViewModel(get()) }
+    viewModel { LibraryViewModel(get(), get()) }
 }
 
 val appModules = listOf(dataModule, domainModule, presentationModule, studyModule)

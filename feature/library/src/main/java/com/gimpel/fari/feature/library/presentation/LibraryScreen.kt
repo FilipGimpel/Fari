@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -22,6 +23,7 @@ import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -33,6 +35,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gimpel.fari.core.domain.model.DeckSummary
+import com.gimpel.fari.core.domain.model.CardOrder
+import com.gimpel.fari.core.domain.model.SideOrder
+import com.gimpel.fari.core.domain.model.SupportedSpeechLanguages
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.viewmodel.koinViewModel
 import com.gimpel.fari.core.designsystem.FariDimensions
@@ -55,7 +60,21 @@ fun LibraryScreen(
         state.isLoading -> LoadingLibrary()
         state.errorMessage != null -> LibraryError(state.errorMessage, onRetry = { onAction(LibraryAction.Retry) })
         state.decks.isEmpty() -> EmptyStateScreen(onImportClick = onImport)
-        else -> ImportedLibraryScreen(state.decks, onImport, onDeckClick)
+        else -> ImportedLibraryScreen(
+            decks = state.decks,
+            onImportMore = onImport,
+            onDeckClick = onDeckClick,
+            onSettingsClick = { deckId -> onAction(LibraryAction.OpenDeckSettings(deckId)) },
+        )
+    }
+    state.editingDeckId?.let { deckId ->
+        state.decks.firstOrNull { it.id == deckId }?.let { deck ->
+            DeckSettingsSheet(
+                deck = deck,
+                onSettingsChange = { settings -> onAction(LibraryAction.SaveDeckSettings(deckId, settings)) },
+                onDismiss = { onAction(LibraryAction.DismissDeckSettings) },
+            )
+        }
     }
 }
 
@@ -79,7 +98,12 @@ private fun LibraryError(message: String, onRetry: () -> Unit) {
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
-private fun ImportedLibraryScreen(decks: List<DeckSummary>, onImportMore: () -> Unit, onDeckClick: (Long) -> Unit) {
+private fun ImportedLibraryScreen(
+    decks: List<DeckSummary>,
+    onImportMore: () -> Unit,
+    onDeckClick: (Long) -> Unit,
+    onSettingsClick: (Long) -> Unit,
+) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0),
@@ -107,8 +131,16 @@ private fun ImportedLibraryScreen(decks: List<DeckSummary>, onImportMore: () -> 
                         Column(Modifier.weight(1f)) {
                             Text(deck.name, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
                             Text("${deck.cardCount} cards", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                            Text(
+                                deckPlaybackBadges(deck),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelSmall,
+                            )
                         }
                         Icon(Icons.Outlined.Check, contentDescription = "Imported", tint = MaterialTheme.colorScheme.primary)
+                        IconButton(onClick = { onSettingsClick(deck.id) }) {
+                            Icon(Icons.Outlined.Tune, contentDescription = "Settings for ${deck.name}", tint = MaterialTheme.colorScheme.primary)
+                        }
                     }
                 }
             }
@@ -120,6 +152,16 @@ private fun ImportedLibraryScreen(decks: List<DeckSummary>, onImportMore: () -> 
             Spacer(Modifier.padding(bottom = FariDimensions.space12))
         }
     }
+}
+
+private fun deckPlaybackBadges(deck: DeckSummary): String {
+    val front = SupportedSpeechLanguages.nameOf(deck.frontLanguageCode) ?: "Front"
+    val back = SupportedSpeechLanguages.nameOf(deck.backLanguageCode) ?: "Back"
+    return buildList {
+        add(if (deck.settings.sideOrder == SideOrder.FRONT_THEN_BACK) "$front → $back" else "$back → $front")
+        if (deck.settings.autoPlay) add("Auto")
+        add(if (deck.settings.cardOrder == CardOrder.SHUFFLED) "Shuffle" else "Sorted")
+    }.joinToString(" · ")
 }
 
 @Preview(showBackground = true, name = "Imported library")
