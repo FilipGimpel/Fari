@@ -1,5 +1,9 @@
 package com.gimpel.fari.core.data.local
 
+import com.gimpel.fari.core.domain.model.CardOrder
+import com.gimpel.fari.core.domain.model.RepetitionMode
+import com.gimpel.fari.core.domain.model.SideOrder
+
 data class LocalCard(
     val fields: List<String>,
     val tags: List<String>,
@@ -20,9 +24,21 @@ data class LocalDeckSummary(
     val id: Long = 0L,
     val frontLanguageCode: String? = null,
     val backLanguageCode: String? = null,
+    val settings: LocalDeckPlaybackSettings = LocalDeckPlaybackSettings(),
+    val tagCounts: Map<String, Int> = emptyMap(),
 )
 
-data class LocalStudyCard(val id: Long, val fields: List<String>)
+data class LocalDeckPlaybackSettings(
+    val cardOrder: CardOrder = CardOrder.SORTED,
+    val sideOrder: SideOrder = SideOrder.FRONT_THEN_BACK,
+    val autoPlay: Boolean = false,
+    val sidePauseMillis: Long = 1_000L,
+    val cardPauseMillis: Long = 2_000L,
+    val includedTags: List<String> = emptyList(),
+    val repetitionMode: RepetitionMode = RepetitionMode.NONE,
+)
+
+data class LocalStudyCard(val id: Long, val fields: List<String>, val tags: List<String> = emptyList())
 
 data class LocalStudyDeck(
     val id: Long,
@@ -30,10 +46,12 @@ data class LocalStudyDeck(
     val frontLanguageCode: String?,
     val backLanguageCode: String?,
     val cards: List<LocalStudyCard>,
+    val settings: LocalDeckPlaybackSettings = LocalDeckPlaybackSettings(),
 )
 
 interface DeckLocalDataSource {
     fun getDeckSummaries(): List<LocalDeckSummary>
     fun getStudyDeck(deckId: Long): LocalStudyDeck?
     fun replaceDecks(decks: List<LocalDeck>)
+    fun updateDeckPlaybackSettings(deckId: Long, settings: LocalDeckPlaybackSettings)
 }

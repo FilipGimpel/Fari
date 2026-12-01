@@ -98,8 +98,8 @@ fun StudyScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { onAction(StudyAction.StopSpeech) }, enabled = state.isSpeaking) {
-                        Icon(Icons.Outlined.Close, contentDescription = "Stop speech", tint = MaterialTheme.colorScheme.primary)
+                    IconButton(onClick = { onAction(StudyAction.StopSpeech) }, enabled = state.isSpeaking || state.isAutoPlaying) {
+                        Icon(Icons.Outlined.Close, contentDescription = "Stop playback", tint = MaterialTheme.colorScheme.primary)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
@@ -117,15 +117,15 @@ fun StudyScreen(
                 text = state.errorMessage ?: "This deck could not be found.",
                 onBack = onNavigateBack,
             )
+            state.session?.steps.isNullOrEmpty() -> MessageContent(
+                modifier = Modifier.fillMaxSize().padding(padding).padding(FariDimensions.space24),
+                text = state.errorMessage ?: "This deck has no cards to study.",
+                onBack = onNavigateBack,
+            )
             state.modelStatus !is TtsModelStatus.Ready -> ModelSetupContent(
                 modifier = Modifier.fillMaxSize().padding(padding).padding(FariDimensions.space24),
                 status = state.modelStatus,
                 onDownload = { onAction(StudyAction.DownloadModel) },
-            )
-            state.currentCard == null -> MessageContent(
-                modifier = Modifier.fillMaxSize().padding(padding).padding(FariDimensions.space24),
-                text = state.errorMessage ?: "This deck has no cards to study.",
-                onBack = onNavigateBack,
             )
             else -> StudyCardContent(
                 modifier = Modifier.fillMaxSize().padding(padding).padding(FariDimensions.space20),
@@ -198,7 +198,7 @@ private fun StudyCardContent(
     val displayText = if (state.isBackVisible) card.backText else card.frontText
     Column(modifier, verticalArrangement = Arrangement.spacedBy(FariDimensions.space16)) {
         Text(
-            "Card ${state.cardIndex + 1} of ${deck.cards.size}",
+            "Card ${state.cardIndex + 1} of ${deck.cards.size} · Step ${state.currentStepIndex + 1} of ${state.session?.steps?.size ?: 0}",
             modifier = Modifier.align(Alignment.CenterHorizontally),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.labelLarge,
@@ -229,7 +229,9 @@ private fun StudyCardContent(
                         Icon(Icons.Outlined.Replay, contentDescription = null, modifier = Modifier.size(18.dp))
                         Text(" Replay")
                     }
-                    if (state.isSpeaking) {
+                    if (state.isAutoPlaying) {
+                        Text("Playing deck…", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                    } else if (state.isSpeaking) {
                         Text("Speaking…", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
                     }
                 }
@@ -240,40 +242,23 @@ private fun StudyCardContent(
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FariDimensions.space12)) {
             OutlinedButton(
-                onClick = { onAction(StudyAction.PreviousCard) },
-                enabled = state.cardIndex > 0,
+                onClick = { onAction(StudyAction.PreviousStep) },
+                enabled = state.currentStepIndex > 0,
                 modifier = Modifier.weight(1f),
                 shape = CircleShape,
             ) {
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = null)
                 Text(" Previous")
             }
-            if (state.isBackVisible) {
-                Button(
-                    onClick = { onAction(StudyAction.NextCard) },
-                    enabled = state.cardIndex < deck.cards.lastIndex,
-                    modifier = Modifier.weight(1f),
-                    shape = CircleShape,
-                ) {
-                    Text("Next ")
-                    Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null)
-                }
-            } else {
-                Button(
-                    onClick = { onAction(StudyAction.RevealBack) },
-                    modifier = Modifier.weight(1f),
-                    shape = CircleShape,
-                ) {
-                    Icon(Icons.Outlined.PlayArrow, contentDescription = null)
-                    Text(" Reveal back")
-                }
+            Button(
+                onClick = { onAction(StudyAction.NextStep) },
+                enabled = state.currentStepIndex < (state.session?.steps?.lastIndex ?: 0),
+                modifier = Modifier.weight(1f),
+                shape = CircleShape,
+            ) {
+                Text("Next ")
+                Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null)
             }
-        }
-        if (state.isBackVisible && state.cardIndex == deck.cards.lastIndex) {
-            TextButton(
-                onClick = { onAction(StudyAction.PreviousCard) },
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-            ) { Text("Review previous card") }
         }
         Spacer(Modifier.padding(bottom = FariDimensions.space4))
     }

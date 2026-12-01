@@ -76,5 +76,6 @@ class ImportViewModelTest {
         override fun observeLibrary(): Flow<List<DeckSummary>> = emptyFlow()
         override suspend fun getStudyDeck(deckId: Long) = null
         override suspend fun saveImportedDecks(decks: List<ImportDeck>) { saved = decks }
+        override suspend fun updateDeckPlaybackSettings(deckId: Long, settings: com.gimpel.fari.core.domain.model.DeckPlaybackSettings) = Unit
     }
 }

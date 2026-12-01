@@ -3,17 +3,29 @@ package com.gimpel.fari.core.data.repository
 import com.gimpel.fari.core.data.local.DeckLocalDataSource
 import com.gimpel.fari.core.data.local.LocalCard
 import com.gimpel.fari.core.data.local.LocalDeck
+import com.gimpel.fari.core.data.local.LocalDeckPlaybackSettings
 import com.gimpel.fari.core.data.local.LocalDeckSummary
+import com.gimpel.fari.core.data.local.LocalStudyCard
+import com.gimpel.fari.core.data.local.LocalStudyDeck
+import com.gimpel.fari.core.domain.model.CardOrder
+import com.gimpel.fari.core.domain.model.DeckPlaybackSettings
 import com.gimpel.fari.core.domain.model.ImportDeck
 import com.gimpel.fari.core.domain.model.ImportNote
+import com.gimpel.fari.core.domain.model.RepetitionMode
+import com.gimpel.fari.core.domain.model.SideOrder
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.flow.first
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class DeckRepositoryImplTest {
     @Test
     fun `maps persisted summaries and writes complete Anki note metadata`() = runTest {
@@ -27,15 +39,64 @@ class DeckRepositoryImplTest {
         repository.saveImportedDecks(listOf(importedDeck))
 
         assertEquals(listOf(LocalDeck("Italian", listOf(LocalCard(listOf("<b>ciao</b>", "hello"), listOf("basic", "greetings"), "Basic", "guid-1")))), local.decks)
-        assertEquals(listOf(com.gimpel.fari.core.domain.model.DeckSummary("Italian", 1)), repository.observeLibrary().first())
+        assertEquals(
+            listOf(com.gimpel.fari.core.domain.model.DeckSummary("Italian", 1, tagCounts = mapOf("basic" to 1, "greetings" to 1))),
+            repository.observeLibrary().first(),
+        )
+    }
+
+    @Test
+    fun `maps tags and settings and refreshes library after update`() = runTest {
+        val local = FakeDeckLocalDataSource()
+        val repository = DeckRepositoryImpl(local, UnconfinedTestDispatcher(testScheduler))
+        repository.saveImportedDecks(
+            listOf(ImportDeck("Italian", listOf(ImportNote(listOf("ciao", "hello"), setOf("greetings"), "Basic", "guid-1")))),
+        )
+        val summary = repository.observeLibrary().first().single()
+        val settings = DeckPlaybackSettings(
+            cardOrder = CardOrder.SHUFFLED,
+            sideOrder = SideOrder.BACK_THEN_FRONT,
+            autoPlay = true,
+            includedTags = setOf("greetings"),
+            repetitionMode = RepetitionMode.FIRST_SECOND_SECOND,
+        )
+
+        repository.updateDeckPlaybackSettings(summary.id, settings)
+
+        assertEquals(settings, repository.observeLibrary().first().single().settings)
+        val studyDeck = repository.getStudyDeck(summary.id)!!
+        assertEquals(settings, studyDeck.settings)
+        assertEquals(setOf("greetings"), studyDeck.cards.single().tags)
     }
 
     private class FakeDeckLocalDataSource : DeckLocalDataSource {
         var decks = emptyList<LocalDeck>()
+        private val playbackSettings = mutableMapOf<Long, LocalDeckPlaybackSettings>()
 
-        override fun getDeckSummaries() = decks.map { LocalDeckSummary(it.name, it.cards.size) }
+        override fun getDeckSummaries() = decks.mapIndexed { index, deck ->
+            LocalDeckSummary(
+                name = deck.name,
+                cardCount = deck.cards.size,
+                id = index.toLong(),
+                tagCounts = deck.cards.flatMap { it.tags }.groupingBy { it }.eachCount(),
+                settings = playbackSettings[index.toLong()] ?: LocalDeckPlaybackSettings(),
+            )
+        }
 
-        override fun getStudyDeck(deckId: Long) = null
+        override fun getStudyDeck(deckId: Long): LocalStudyDeck? = decks.getOrNull(deckId.toInt())?.let { deck ->
+            LocalStudyDeck(
+                id = deckId,
+                name = deck.name,
+                frontLanguageCode = deck.frontLanguageCode,
+                backLanguageCode = deck.backLanguageCode,
+                cards = deck.cards.mapIndexed { index, card -> LocalStudyCard(index.toLong(), card.fields, card.tags) },
+                settings = playbackSettings[deckId] ?: LocalDeckPlaybackSettings(),
+            )
+        }
+
+        override fun updateDeckPlaybackSettings(deckId: Long, settings: LocalDeckPlaybackSettings) {
+            playbackSettings[deckId] = settings
+        }
 
         override fun replaceDecks(decks: List<LocalDeck>) {
             this.decks = decks

@@ -23,12 +23,31 @@ data class DeckSummary(
     val id: Long = 0L,
     val frontLanguageCode: String? = null,
     val backLanguageCode: String? = null,
+    val settings: DeckPlaybackSettings = DeckPlaybackSettings(),
+    val tagCounts: Map<String, Int> = emptyMap(),
+)
+
+enum class CardOrder { SORTED, SHUFFLED }
+
+enum class SideOrder { FRONT_THEN_BACK, BACK_THEN_FRONT }
+
+enum class RepetitionMode { NONE, FIRST_FIRST_SECOND, FIRST_SECOND_SECOND }
+
+data class DeckPlaybackSettings(
+    val cardOrder: CardOrder = CardOrder.SORTED,
+    val sideOrder: SideOrder = SideOrder.FRONT_THEN_BACK,
+    val autoPlay: Boolean = false,
+    val sidePauseMillis: Long = 1_000L,
+    val cardPauseMillis: Long = 2_000L,
+    val includedTags: Set<String> = emptySet(),
+    val repetitionMode: RepetitionMode = RepetitionMode.NONE,
 )
 
 data class StudyCard(
     val id: Long,
     val frontText: String,
     val backText: String,
+    val tags: Set<String> = emptySet(),
 )
 
 data class StudyDeck(
@@ -37,6 +56,7 @@ data class StudyDeck(
     val frontLanguageCode: String?,
     val backLanguageCode: String?,
     val cards: List<StudyCard>,
+    val settings: DeckPlaybackSettings = DeckPlaybackSettings(),
 )
 
 data class DeckImportSelection(

@@ -4,7 +4,9 @@ import android.text.Html
 import com.gimpel.fari.core.data.local.DeckLocalDataSource
 import com.gimpel.fari.core.data.local.LocalCard
 import com.gimpel.fari.core.data.local.LocalDeck
+import com.gimpel.fari.core.data.local.LocalDeckPlaybackSettings
 import com.gimpel.fari.core.domain.model.DeckSummary
+import com.gimpel.fari.core.domain.model.DeckPlaybackSettings
 import com.gimpel.fari.core.domain.model.ImportDeck
 import com.gimpel.fari.core.domain.model.StudyCard
 import com.gimpel.fari.core.domain.model.StudyDeck
@@ -63,10 +65,19 @@ class DeckRepositoryImpl(
                         id = card.id,
                         frontText = card.fields.getOrNull(0).orEmpty().toStudyText(),
                         backText = card.fields.getOrNull(1).orEmpty().toStudyText(),
+                        tags = card.tags.toSet(),
                     )
                 },
+                settings = local.settings.toDomain(),
             )
         }
+    }
+
+    override suspend fun updateDeckPlaybackSettings(deckId: Long, settings: DeckPlaybackSettings) {
+        withContext(ioDispatcher) {
+            localDataSource.updateDeckPlaybackSettings(deckId, settings.toLocal())
+        }
+        library.value = loadLibrary()
     }
 
     private fun String.toStudyText(): String = Html.fromHtml(this, Html.FROM_HTML_MODE_COMPACT)
@@ -83,9 +94,31 @@ class DeckRepositoryImpl(
                 id = local.id,
                 frontLanguageCode = local.frontLanguageCode,
                 backLanguageCode = local.backLanguageCode,
+                settings = local.settings.toDomain(),
+                tagCounts = local.tagCounts,
             )
         }
     }
+
+    private fun LocalDeckPlaybackSettings.toDomain() = DeckPlaybackSettings(
+        cardOrder = cardOrder,
+        sideOrder = sideOrder,
+        autoPlay = autoPlay,
+        sidePauseMillis = sidePauseMillis.coerceAtLeast(0L),
+        cardPauseMillis = cardPauseMillis.coerceAtLeast(0L),
+        includedTags = includedTags.toSet(),
+        repetitionMode = repetitionMode,
+    )
+
+    private fun DeckPlaybackSettings.toLocal() = LocalDeckPlaybackSettings(
+        cardOrder = cardOrder,
+        sideOrder = sideOrder,
+        autoPlay = autoPlay,
+        sidePauseMillis = sidePauseMillis.coerceAtLeast(0L),
+        cardPauseMillis = cardPauseMillis.coerceAtLeast(0L),
+        includedTags = includedTags.sorted(),
+        repetitionMode = repetitionMode,
+    )
 
     private companion object {
         val SOUND_REFERENCE = Regex("\\[sound:[^\\]]+\\]", RegexOption.IGNORE_CASE)
