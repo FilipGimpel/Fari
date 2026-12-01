@@ -96,8 +96,10 @@ git commit -m "feat(deckimport): limit speech languages to Kokoro"
 - Create: `feature/study/src/main/java/com/gimpel/fari/feature/study/data/KokoroSpeechSynthesizer.kt`
 - Create: `feature/study/src/main/java/com/gimpel/fari/feature/study/data/KokoroVoice.kt`
 - Modify: `feature/study/src/main/java/com/gimpel/fari/feature/study/data/TtsAudioCache.kt`
+- Modify: `feature/study/src/main/java/com/gimpel/fari/feature/study/data/SherpaSupertonicSpeechSynthesizer.kt`
 - Modify: `feature/study/build.gradle.kts`
 - Modify: `app/build.gradle.kts`
+- Modify: `gradle/libs.versions.toml`
 
 **Interfaces:**
 - Consumes: `SpeechSynthesizer`, `TtsAudioCache`, SDK `ModelManager`, and SDK `SpeechSynthesizer`.
@@ -105,38 +107,35 @@ git commit -m "feat(deckimport): limit speech languages to Kokoro"
 - Produces: `KokoroVoice.forLanguage(languageCode: String): String` with the eight mappings in the global constraints.
 - Produces: `TtsAudioCache.keyFor(text: String, languageCode: String, modelVersion: String, voice: String): String`.
 
-- [ ] **Step 1: Add the SDK dependency and API floor**
+- [x] **Step 1: Add the SDK dependency and API floor**
 
 Add the `audio.soniqo:speech:0.0.28` catalog entry and use it from `:feature:study`. Set `minSdk = 26` in `app/build.gradle.kts` and `feature/study/build.gradle.kts`.
 
-- [ ] **Step 2: Add the Kokoro voice map**
+- [x] **Step 2: Add the Kokoro voice map**
 
 Implement `KokoroVoice.forLanguage` as one exhaustive mapping from supported language code to default voice. Reject unknown codes so malformed deck data cannot reach native synthesis.
 
-- [ ] **Step 3: Update the audio cache key inputs**
+- [x] **Step 3: Update the audio cache key inputs**
 
-Replace Supertonic-specific speaker/speed/steps key fields with `voice`; retain text, language, and model version. Use model version `kokoro-multi-lang-v1_0` at the synthesizer call site.
+Replace the active cache key inputs with `voice`; retain text, language, and model version. Bump the key format version so old cache identities cannot collide. Update the still-active Supertonic call to encode its constant speaker, speed, and step values in one temporary voice key; Task 4 removes that caller. Use model version `kokoro-multi-lang-v1_0` at the Kokoro call site.
 
-- [ ] **Step 4: Adapt SDK PCM output to the existing playback path**
+- [x] **Step 4: Adapt SDK PCM output to the existing playback path**
 
 Create the SDK engine with `SpeechSynthesizerConfig(modelDir = ModelManager.ttsModelDir(context, TtsModel.KOKORO_SHORT_TURN, KokoroPack.MULTILINGUAL), ttsModel = TtsModel.KOKORO_SHORT_TURN)`. Require the SDK readiness API before construction. Run `synthesize(text, languageCode, voice)` on `workerDispatcher`, preserve the returned sample rate, and convert little-endian PCM16 bytes for the current mono `AudioTrack` path.
 
-- [ ] **Step 5: Preserve stop and release lifecycle behavior**
+- [x] **Step 5: Preserve stop and release lifecycle behavior**
 
 Keep the request-generation guard and active-playback tracking. `stop()` must invalidate pending output, call the SDK engine's `stop()`, and stop the active `AudioTrack`. Close the SDK engine only after active `speak` calls have exited.
 
-- [ ] **Step 6: Build the app**
+- [x] **Step 6: Build the app**
 
-Run: `./gradlew :app:assembleDebug`
+Run: `./gradlew :feature:study:compileDebugKotlin`
 
-Expected: `BUILD SUCCESSFUL`; the SDK API, catalog coordinate, and API 26 manifest requirement resolve.
+Expected: `BUILD SUCCESSFUL`; the SDK API and catalog coordinate resolve. During this adapter-only slice, the app still has both native speech runtimes, which each package `libonnxruntime.so`; remove the Sherpa runtime in Task 4 before the full app packaging build.
 
-- [ ] **Step 7: Commit the synthesis adapter slice**
+- [x] **Step 7: Commit the synthesis adapter slice**
 
-```bash
-git add gradle/libs.versions.toml app/build.gradle.kts feature/study/build.gradle.kts feature/study/src/main/java/com/gimpel/fari/feature/study/data/KokoroSpeechSynthesizer.kt feature/study/src/main/java/com/gimpel/fari/feature/study/data/KokoroVoice.kt feature/study/src/main/java/com/gimpel/fari/feature/study/data/TtsAudioCache.kt
-git commit -m "feat(study): add Kokoro synthesis adapter"
-```
+Commit the synthesis adapter together with Task 4 after removing the Sherpa runtime. An adapter-only app commit cannot be packaged while both SDKs ship the same native `libonnxruntime.so` file.
 
 ---
 
@@ -167,33 +166,33 @@ git commit -m "feat(study): add Kokoro synthesis adapter"
 - Produces: `InstallKokoroModelWork.enqueue(context: Context, existingWorkPolicy: ExistingWorkPolicy): Unit`.
 - Produces: a one-stage `CoroutineWorker` that invokes `ModelManager.ensureTtsModels(context, TtsModel.KOKORO_SHORT_TURN, kokoroPack = KokoroPack.MULTILINGUAL, onProgress = ...)` and reports byte progress through `WorkInfo` and Fari notifications.
 
-- [ ] **Step 1: Add the TTS-only model worker and scheduler**
+- [x] **Step 1: Add the TTS-only model worker and scheduler**
 
 Use the SDK's `ModelManager.ensureTtsModels`; do not use its pipeline `ModelDownloadWorker`. Map `ModelManager.Progress.totalBytesDownloaded` and `.totalBytes` to WorkManager progress and the existing foreground notification. Propagate `CancellationException`, retry network `IOException`s, and expose other failures through output data and the existing result notification.
 
-- [ ] **Step 2: Map WorkManager and SDK readiness into model status**
+- [x] **Step 2: Map WorkManager and SDK readiness into model status**
 
 Implement `KokoroModelStore` with the existing `TtsModelRepository.status` and `download()` contract. Readiness is true only when `ModelManager.areTtsModelsReady(context, TtsModel.KOKORO_SHORT_TURN, kokoroPack = KokoroPack.MULTILINGUAL)` is true. Map an active request to `Downloading`, failed work to `Failed`, and a successful but incomplete cache back to `Missing`.
 
-- [ ] **Step 3: Wire the Kokoro store and synthesizer in Koin**
+- [x] **Step 3: Wire the Kokoro store and synthesizer in Koin**
 
 Replace the Supertonic bindings in `StudyModule` with `KokoroModelStore` and `KokoroSpeechSynthesizer`. Keep `DownloadTtsModelUseCase`, `SpeakStudyTextUseCase`, and the domain interfaces unchanged.
 
-- [ ] **Step 4: Remove the extraction state and update study copy**
+- [x] **Step 4: Remove the extraction state and update study copy**
 
 Remove `TtsModelStatus.Extracting` and its ViewModel guard/UI branch. Name Kokoro in the study setup title and unsupported-language error. Update model license attribution/link to the Kokoro Apache-2.0 model card.
 
-- [ ] **Step 5: Rename retry receiver and remove old engine assets**
+- [x] **Step 5: Rename retry receiver and remove old engine assets**
 
 Update the receiver declaration and notification retry action to `RetryKokoroModelReceiver`; change success copy to Kokoro. Remove the Supertonic downloader, extraction worker, store, synthesizer, and license. Remove the now-unused Sherpa ONNX and Apache Commons Compress catalog entries and study dependencies.
 
-- [ ] **Step 6: Build the app and inspect the final migration diff**
+- [x] **Step 6: Build the app and inspect the final migration diff**
 
 Run: `./gradlew :app:assembleDebug`
 
 Expected: `BUILD SUCCESSFUL`; no Supertonic or Sherpa references remain in production source, model downloads are TTS-only, and no database file or schema version changed.
 
-- [ ] **Step 7: Commit the completed speech migration**
+- [x] **Step 7: Commit the completed speech migration**
 
 ```bash
 git add app/build.gradle.kts core/domain/src/main/kotlin/com/gimpel/fari/core/domain/model/SupportedSpeechLanguages.kt feature/deckimport/src/main/java/com/gimpel/fari/feature/deckimport/presentation/DeckImportScreen.kt feature/study gradle/libs.versions.toml

@@ -1,7 +1,7 @@
 package com.gimpel.fari.feature.study.di
 
-import com.gimpel.fari.feature.study.data.SupertonicModelStore
-import com.gimpel.fari.feature.study.data.SherpaSupertonicSpeechSynthesizer
+import com.gimpel.fari.feature.study.data.KokoroModelStore
+import com.gimpel.fari.feature.study.data.KokoroSpeechSynthesizer
 import com.gimpel.fari.feature.study.data.TtsAudioCache
 import com.gimpel.fari.feature.study.domain.DownloadTtsModelUseCase
 import com.gimpel.fari.feature.study.domain.CreateStudySessionUseCase
@@ -19,8 +19,8 @@ import org.koin.dsl.module
 import java.io.File
 
 val studyModule = module {
-    single { SupertonicModelStore(androidContext(), get(named("ioDispatcher"))) }
-    single<TtsModelRepository> { get<SupertonicModelStore>() }
+    single { KokoroModelStore(androidContext(), get(named("ioDispatcher"))) }
+    single<TtsModelRepository> { get<KokoroModelStore>() }
     single {
         TtsAudioCache(
             directory = File(androidContext().noBackupFilesDir, "tts-audio"),
@@ -28,8 +28,8 @@ val studyModule = module {
         )
     }
     factory<SpeechSynthesizer> {
-        SherpaSupertonicSpeechSynthesizer(
-            modelStore = get(),
+        KokoroSpeechSynthesizer(
+            context = androidContext(),
             audioCache = get(),
             workerDispatcher = get<CoroutineDispatcher>(named("defaultDispatcher")),
             playbackDispatcher = get<CoroutineDispatcher>(named("ioDispatcher")),

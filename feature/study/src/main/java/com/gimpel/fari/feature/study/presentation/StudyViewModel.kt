@@ -199,7 +199,7 @@ class StudyViewModel(
             mutableState.update {
                 it.copy(
                     isSpeaking = false,
-                    errorMessage = "Set this side to a supported language in the deck import settings to use Supertonic 3 speech.",
+                    errorMessage = "This side's language is not supported by Kokoro. Change it in the deck import settings to use speech.",
                 )
             }
             return false
@@ -280,9 +280,7 @@ class StudyViewModel(
     }
 
     private fun downloadVoiceModel() {
-        if (mutableState.value.modelStatus is TtsModelStatus.Downloading ||
-            mutableState.value.modelStatus is TtsModelStatus.Extracting
-        ) return
+        if (mutableState.value.modelStatus is TtsModelStatus.Downloading) return
         viewModelScope.launch {
             try {
                 mutableState.update { it.copy(errorMessage = null) }

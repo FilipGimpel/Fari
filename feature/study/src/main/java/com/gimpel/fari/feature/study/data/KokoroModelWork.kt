@@ -1,34 +1,26 @@
 package com.gimpel.fari.feature.study.data
 
 import android.content.Context
+import androidx.work.BackoffPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
+import androidx.work.WorkRequest
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 
-/**
- * Schedules the two-step voice model install: download, then extraction.
- *
- * Each [enqueue] call creates a new run id, persisted to disk and attached to both
- * workers as a tag, so the UI can find the work belonging to the current run via
- * [currentRunTag].
- */
-internal object InstallSupertonicModelWork {
-    const val WORK_NAME = "supertonic-model-install"
-    const val DOWNLOAD_TAG = "supertonic-model-download"
-    const val EXTRACTION_TAG = "supertonic-model-extraction"
-
+internal object InstallKokoroModelWork {
+    const val WORK_NAME = "kokoro-model-install"
+    const val WORK_TAG = "kokoro-model-download"
     const val KEY_DONE_BYTES = "done_bytes"
-
-    /** Holds [UNKNOWN_TOTAL] while the total size is not known. */
     const val KEY_TOTAL_BYTES = "total_bytes"
     const val KEY_ERROR_MESSAGE = "error_message"
     const val UNKNOWN_TOTAL = -1L
 
-    private const val RUN_TAG_PREFIX = "supertonic-model-run-"
-    private const val RUN_ID_FILE_PATH = "speech-models/current-work-run"
-    private const val SCHEDULE_ERROR = "Could not schedule voice model setup."
+    private const val RUN_TAG_PREFIX = "kokoro-model-run-"
+    private const val RUN_ID_FILE_PATH = "speech-models/current-kokoro-work-run"
+    private const val SCHEDULE_ERROR = "Could not schedule Kokoro model download."
 
     fun currentRunTag(context: Context): String? {
         val runId = runCatching { runIdFile(context).readText() }.getOrNull()
@@ -41,28 +33,26 @@ internal object InstallSupertonicModelWork {
         val appContext = context.applicationContext
         val runId = UUID.randomUUID().toString()
         val runTag = RUN_TAG_PREFIX + runId
-
         val runFile = runIdFile(appContext)
         runFile.ensureParentDirectory()
         runFile.writeText(runId)
 
-        val download = OneTimeWorkRequestBuilder<SupertonicDownloadWorker>()
-            .addTag(DOWNLOAD_TAG)
+        val request = OneTimeWorkRequestBuilder<KokoroModelWorker>()
+            .addTag(WORK_TAG)
             .addTag(runTag)
-            .build()
-        val extraction = OneTimeWorkRequestBuilder<SupertonicExtractionWorker>()
-            .addTag(EXTRACTION_TAG)
-            .addTag(runTag)
+            .setBackoffCriteria(
+                BackoffPolicy.EXPONENTIAL,
+                WorkRequest.MIN_BACKOFF_MILLIS,
+                TimeUnit.MILLISECONDS,
+            )
             .build()
 
         try {
             WorkManager.getInstance(appContext)
-                .beginUniqueWork(WORK_NAME, existingWorkPolicy, download)
-                .then(extraction)
-                .enqueue()
-        } catch (e: Exception) {
+                .enqueueUniqueWork(WORK_NAME, existingWorkPolicy, request)
+        } catch (error: Exception) {
             runFile.delete()
-            throw e
+            throw error
         }
     }
 

@@ -55,18 +55,14 @@ internal class TtsAudioCache(
         text: String,
         languageCode: String,
         modelVersion: String,
-        speakerId: Int,
-        speed: Float,
-        steps: Int,
+        voice: String,
     ): String {
         val digest = MessageDigest.getInstance("SHA-256")
         digest.updateInt(KEY_FORMAT_VERSION)
         digest.updateString(text)
         digest.updateString(languageCode)
         digest.updateString(modelVersion)
-        digest.updateInt(speakerId)
-        digest.updateInt(java.lang.Float.floatToIntBits(speed))
-        digest.updateInt(steps)
+        digest.updateString(voice)
         return digest.digest().toHex()
     }
 
@@ -168,7 +164,7 @@ internal class TtsAudioCache(
     private companion object {
         const val FILE_MAGIC = 0x4B414E4B // KANK
         const val FILE_VERSION = 1
-        const val KEY_FORMAT_VERSION = 1
+        const val KEY_FORMAT_VERSION = 2
         const val HEADER_BYTES = 4 * Int.SIZE_BYTES
         const val TEMPORARY_FILE_SUFFIX = ".part"
         const val IO_CHECK_INTERVAL = 8_192

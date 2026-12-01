@@ -1,79 +1,73 @@
 package com.gimpel.fari.feature.study.data
 
+import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import audio.soniqo.speech.KokoroPack
+import audio.soniqo.speech.ModelManager
+import audio.soniqo.speech.SpeechSynthesizer as SoniqoSpeechSynthesizer
+import audio.soniqo.speech.SpeechSynthesizerConfig
+import audio.soniqo.speech.TtsModel
 import com.gimpel.fari.core.domain.model.SupportedSpeechLanguages
 import com.gimpel.fari.feature.study.domain.SpeechSynthesizer
-import com.k2fsa.sherpa.onnx.GenerationConfig
-import com.k2fsa.sherpa.onnx.OfflineTts
-import com.k2fsa.sherpa.onnx.OfflineTtsConfig
-import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
-import com.k2fsa.sherpa.onnx.OfflineTtsSupertonicModelConfig
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
-internal class SherpaSupertonicSpeechSynthesizer(
-    private val modelStore: SupertonicModelStore,
+internal class KokoroSpeechSynthesizer(
+    context: Context,
     private val audioCache: TtsAudioCache,
     private val workerDispatcher: CoroutineDispatcher,
     private val playbackDispatcher: CoroutineDispatcher,
 ) : SpeechSynthesizer {
+    private val appContext = context.applicationContext
     private val synthesisMutex = Mutex()
     private val requestGeneration = AtomicLong(0)
     private val activeTrack = AtomicReference<AudioTrack?>(null)
     private val lifecycleLock = Any()
     private var activeSpeakCount = 0
     private var releaseRequested = false
-    @Volatile private var tts: OfflineTts? = null
+    @Volatile private var tts: SoniqoSpeechSynthesizer? = null
 
     override suspend fun speak(text: String, languageCode: String) {
         require(languageCode in SupportedSpeechLanguages.codes) {
-            "Supertonic 3 does not support the language code '$languageCode'."
+            "Kokoro does not support the language code '$languageCode'."
         }
         if (text.isBlank()) return
+
         enterSpeak()
         try {
             val generation = requestGeneration.incrementAndGet()
             synthesisMutex.withLock {
+                val voice = KokoroVoice.forLanguage(languageCode)
                 val cacheKey = audioCache.keyFor(
                     text = text,
                     languageCode = languageCode,
-                    modelVersion = SupertonicModelFiles.MODEL_VERSION,
-                    speakerId = DEFAULT_SPEAKER_ID,
-                    speed = SPEECH_SPEED,
-                    steps = DIFFUSION_STEPS,
+                    modelVersion = MODEL_VERSION,
+                    voice = voice,
                 )
                 var audio = audioCache.read(cacheKey)
                 if (audio == null) {
                     val engine = withContext(workerDispatcher) { getEngine() }
-                    val generated = withContext(workerDispatcher) {
-                        engine.generateWithConfig(
-                            text = text,
-                            config = GenerationConfig(
-                                sid = DEFAULT_SPEAKER_ID,
-                                speed = SPEECH_SPEED,
-                                numSteps = DIFFUSION_STEPS,
-                                extra = mapOf("lang" to languageCode),
-                            ),
-                        )
+                    val result = withContext(workerDispatcher) {
+                        engine.synthesize(text, languageCode, voice)
                     }
                     currentCoroutineContext().ensureActive()
                     if (requestGeneration.get() != generation) return
-                    val pcmSamples = withContext(workerDispatcher) { generated.samples.toPcm16() }
+
                     audio = CachedPcmAudio(
-                        sampleRate = generated.sampleRate,
-                        samples = pcmSamples,
+                        sampleRate = result.sampleRate,
+                        samples = result.pcm16.toShortSamples(),
                     )
                     audioCache.write(cacheKey, audio)
                 }
+
                 currentCoroutineContext().ensureActive()
                 if (requestGeneration.get() != generation) return
                 withContext(playbackDispatcher) {
@@ -87,6 +81,7 @@ internal class SherpaSupertonicSpeechSynthesizer(
 
     override fun stop() {
         requestGeneration.incrementAndGet()
+        runCatching { tts?.stop() }
         activeTrack.getAndSet(null)?.let { track ->
             runCatching {
                 track.pause()
@@ -99,29 +94,28 @@ internal class SherpaSupertonicSpeechSynthesizer(
     override fun release() {
         synchronized(lifecycleLock) { releaseRequested = true }
         stop()
-        releaseEngineWhenIdle()
+        closeEngineWhenIdle()
     }
 
-    private fun getEngine(): OfflineTts {
+    private fun getEngine(): SoniqoSpeechSynthesizer {
         tts?.let { return it }
-        val directory = modelStore.installedModelDirectory()
-            ?: error("Download the Supertonic 3 voice model before playing cards.")
-        return OfflineTts(
-            config = OfflineTtsConfig(
-                model = OfflineTtsModelConfig(
-                    supertonic = OfflineTtsSupertonicModelConfig(
-                        durationPredictor = File(directory, "duration_predictor.int8.onnx").absolutePath,
-                        textEncoder = File(directory, "text_encoder.int8.onnx").absolutePath,
-                        vectorEstimator = File(directory, "vector_estimator.int8.onnx").absolutePath,
-                        vocoder = File(directory, "vocoder.int8.onnx").absolutePath,
-                        ttsJson = File(directory, "tts.json").absolutePath,
-                        unicodeIndexer = File(directory, "unicode_indexer.bin").absolutePath,
-                        voiceStyle = File(directory, "voice.bin").absolutePath,
-                    ),
-                    numThreads = THREAD_COUNT,
-                    debug = false,
-                    provider = "cpu",
-                ),
+        check(
+            ModelManager.areTtsModelsReady(
+                context = appContext,
+                ttsModel = TtsModel.KOKORO_SHORT_TURN,
+                kokoroPack = KokoroPack.MULTILINGUAL,
+            ),
+        ) { "Download the Kokoro voice model before playing cards." }
+
+        val modelDirectory = ModelManager.ttsModelDir(
+            context = appContext,
+            ttsModel = TtsModel.KOKORO_SHORT_TURN,
+            kokoroPack = KokoroPack.MULTILINGUAL,
+        )
+        return SoniqoSpeechSynthesizer(
+            config = SpeechSynthesizerConfig(
+                modelDir = modelDirectory,
+                ttsModel = TtsModel.KOKORO_SHORT_TURN,
             ),
         ).also { tts = it }
     }
@@ -135,14 +129,14 @@ internal class SherpaSupertonicSpeechSynthesizer(
 
     private fun leaveSpeak() {
         synchronized(lifecycleLock) { activeSpeakCount-- }
-        releaseEngineWhenIdle()
+        closeEngineWhenIdle()
     }
 
-    private fun releaseEngineWhenIdle() {
-        val engineToRelease = synchronized(lifecycleLock) {
+    private fun closeEngineWhenIdle() {
+        val engineToClose = synchronized(lifecycleLock) {
             if (releaseRequested && activeSpeakCount == 0) tts.also { tts = null } else null
         }
-        engineToRelease?.release()
+        runCatching { engineToClose?.close() }
     }
 
     private suspend fun play(samples: ShortArray, sampleRate: Int, generation: Long) {
@@ -187,15 +181,17 @@ internal class SherpaSupertonicSpeechSynthesizer(
         }
     }
 
-    private fun FloatArray.toPcm16() = ShortArray(size) { index ->
-        (this[index].coerceIn(-1f, 1f) * Short.MAX_VALUE).toInt().toShort()
+    private fun ByteArray.toShortSamples(): ShortArray {
+        require(size % Short.SIZE_BYTES == 0) { "Kokoro returned incomplete PCM16 audio." }
+        return ShortArray(size / Short.SIZE_BYTES) { index ->
+            val lowByte = this[index * Short.SIZE_BYTES].toInt() and 0xff
+            val highByte = this[index * Short.SIZE_BYTES + 1].toInt()
+            ((highByte shl 8) or lowByte).toShort()
+        }
     }
 
     private companion object {
-        const val DEFAULT_SPEAKER_ID = 0
-        const val DIFFUSION_STEPS = 8
-        const val SPEECH_SPEED = 1f
-        const val THREAD_COUNT = 2
+        const val MODEL_VERSION = "kokoro-multi-lang-v1_0"
         const val PCM_CHUNK_SIZE = 4096
     }
 }

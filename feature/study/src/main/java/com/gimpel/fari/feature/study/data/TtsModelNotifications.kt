@@ -32,7 +32,7 @@ object TtsModelNotifications {
                     PROGRESS_CHANNEL_ID,
                     "Voice model",
                     NotificationManager.IMPORTANCE_LOW,
-                ).apply { description = "Download and preparation progress for speech models." },
+                ).apply { description = "Kokoro voice model download progress." },
             )
         }
         if (manager.getNotificationChannel(RESULT_CHANNEL_ID) == null) {
@@ -103,7 +103,7 @@ object TtsModelNotifications {
             NotificationCompat.Builder(context, RESULT_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_download)
                 .setContentTitle("Voice model ready")
-                .setContentText("Supertonic 3 is ready to use offline.")
+                .setContentText("Kokoro is ready to use offline.")
                 .setCategory(NotificationCompat.CATEGORY_STATUS)
                 .setAutoCancel(true)
                 .setContentIntent(appPendingIntent(context))
@@ -116,7 +116,7 @@ object TtsModelNotifications {
         val retryIntent = PendingIntent.getBroadcast(
             context,
             2,
-            Intent(context, RetrySupertonicModelReceiver::class.java),
+            Intent(context, RetryKokoroModelReceiver::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         postTerminalNotification(
@@ -151,9 +151,9 @@ object TtsModelNotifications {
     }
 }
 
-class RetrySupertonicModelReceiver : BroadcastReceiver() {
+class RetryKokoroModelReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         NotificationManagerCompat.from(context).cancel(TtsModelNotifications.RESULT_NOTIFICATION_ID)
-        InstallSupertonicModelWork.enqueue(context, ExistingWorkPolicy.REPLACE)
+        InstallKokoroModelWork.enqueue(context, ExistingWorkPolicy.REPLACE)
     }
 }

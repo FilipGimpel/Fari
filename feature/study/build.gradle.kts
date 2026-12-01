@@ -6,7 +6,7 @@ plugins {
 android {
     namespace = "com.gimpel.fari.feature.study"
     compileSdk = 37
-    defaultConfig { minSdk = 24 }
+    defaultConfig { minSdk = 26 }
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
@@ -31,8 +31,7 @@ dependencies {
     implementation(platform(libs.koin.bom))
     implementation(libs.koin.compose)
     implementation(libs.koin.compose.viewmodel)
-    implementation(libs.apache.commons.compress)
-    implementation(libs.sherpa.onnx.android)
+    implementation(libs.soniqo.speech)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
