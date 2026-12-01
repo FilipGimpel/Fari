@@ -7,10 +7,7 @@ import com.gimpel.fari.core.data.local.LocalDeck
 import com.gimpel.fari.core.data.local.LocalDeckPlaybackSettings
 import com.gimpel.fari.core.domain.model.DeckSummary
 import com.gimpel.fari.core.domain.model.DeckPlaybackSettings
-import com.gimpel.fari.core.domain.model.CardOrder
 import com.gimpel.fari.core.domain.model.ImportDeck
-import com.gimpel.fari.core.domain.model.RepetitionMode
-import com.gimpel.fari.core.domain.model.SideOrder
 import com.gimpel.fari.core.domain.model.StudyCard
 import com.gimpel.fari.core.domain.model.StudyDeck
 import com.gimpel.fari.core.domain.repository.DeckRepository
@@ -104,23 +101,23 @@ class DeckRepositoryImpl(
     }
 
     private fun LocalDeckPlaybackSettings.toDomain() = DeckPlaybackSettings(
-        cardOrder = runCatching { CardOrder.valueOf(cardOrder) }.getOrDefault(CardOrder.SORTED),
-        sideOrder = runCatching { SideOrder.valueOf(sideOrder) }.getOrDefault(SideOrder.FRONT_THEN_BACK),
+        cardOrder = cardOrder,
+        sideOrder = sideOrder,
         autoPlay = autoPlay,
         sidePauseMillis = sidePauseMillis.coerceAtLeast(0L),
         cardPauseMillis = cardPauseMillis.coerceAtLeast(0L),
         includedTags = includedTags.toSet(),
-        repetitionMode = runCatching { RepetitionMode.valueOf(repetitionMode) }.getOrDefault(RepetitionMode.NONE),
+        repetitionMode = repetitionMode,
     )
 
     private fun DeckPlaybackSettings.toLocal() = LocalDeckPlaybackSettings(
-        cardOrder = cardOrder.name,
-        sideOrder = sideOrder.name,
+        cardOrder = cardOrder,
+        sideOrder = sideOrder,
         autoPlay = autoPlay,
         sidePauseMillis = sidePauseMillis.coerceAtLeast(0L),
         cardPauseMillis = cardPauseMillis.coerceAtLeast(0L),
         includedTags = includedTags.sorted(),
-        repetitionMode = repetitionMode.name,
+        repetitionMode = repetitionMode,
     )
 
     private companion object {

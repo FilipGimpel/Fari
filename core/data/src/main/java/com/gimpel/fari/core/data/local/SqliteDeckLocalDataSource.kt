@@ -4,6 +4,10 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import android.util.Log
+import com.gimpel.fari.core.domain.model.CardOrder
+import com.gimpel.fari.core.domain.model.RepetitionMode
+import com.gimpel.fari.core.domain.model.SideOrder
 import org.json.JSONArray
 
 /** Keeps the existing Fari SQLite schema behind the local data-source boundary. */
@@ -41,13 +45,13 @@ class SqliteDeckLocalDataSource(
         db.execSQL(
             """CREATE TABLE deck_playback_settings (
                 deck_id INTEGER PRIMARY KEY REFERENCES decks(id) ON DELETE CASCADE,
-                card_order TEXT NOT NULL DEFAULT 'SORTED',
-                side_order TEXT NOT NULL DEFAULT 'FRONT_THEN_BACK',
+                card_order TEXT NOT NULL DEFAULT '${CARD_ORDER_SORTED}',
+                side_order TEXT NOT NULL DEFAULT '${SIDE_ORDER_FRONT_THEN_BACK}',
                 auto_play INTEGER NOT NULL DEFAULT 0,
                 side_pause_millis INTEGER NOT NULL DEFAULT 1000,
                 card_pause_millis INTEGER NOT NULL DEFAULT 2000,
                 included_tags_json TEXT NOT NULL DEFAULT '[]',
-                repetition_mode TEXT NOT NULL DEFAULT 'NONE'
+                repetition_mode TEXT NOT NULL DEFAULT '${REPETITION_MODE_NONE}'
             )""".trimIndent(),
         )
     }
@@ -179,13 +183,13 @@ class SqliteDeckLocalDataSource(
     override fun updateDeckPlaybackSettings(deckId: Long, settings: LocalDeckPlaybackSettings) {
         val values = ContentValues().apply {
             put("deck_id", deckId)
-            put("card_order", settings.cardOrder)
-            put("side_order", settings.sideOrder)
+            put("card_order", settings.cardOrder.toStorageValue())
+            put("side_order", settings.sideOrder.toStorageValue())
             put("auto_play", if (settings.autoPlay) 1 else 0)
             put("side_pause_millis", settings.sidePauseMillis)
             put("card_pause_millis", settings.cardPauseMillis)
             put("included_tags_json", JSONArray(settings.includedTags).toString())
-            put("repetition_mode", settings.repetitionMode)
+            put("repetition_mode", settings.repetitionMode.toStorageValue())
         }
         writableDatabase.insertWithOnConflict(
             "deck_playback_settings",
@@ -208,15 +212,60 @@ class SqliteDeckLocalDataSource(
             if (!cursor.moveToFirst()) return LocalDeckPlaybackSettings()
             val tags = JSONArray(cursor.getString(5))
             LocalDeckPlaybackSettings(
-                cardOrder = cursor.getString(0),
-                sideOrder = cursor.getString(1),
+                cardOrder = parseCardOrder(cursor.getString(0)),
+                sideOrder = parseSideOrder(cursor.getString(1)),
                 autoPlay = cursor.getInt(2) != 0,
                 sidePauseMillis = cursor.getLong(3),
                 cardPauseMillis = cursor.getLong(4),
                 includedTags = List(tags.length()) { index -> tags.optString(index) },
-                repetitionMode = cursor.getString(6),
+                repetitionMode = parseRepetitionMode(cursor.getString(6)),
             )
         }
+
+    private fun CardOrder.toStorageValue(): String = when (this) {
+        CardOrder.SORTED -> CARD_ORDER_SORTED
+        CardOrder.SHUFFLED -> CARD_ORDER_SHUFFLED
+    }
+
+    private fun SideOrder.toStorageValue(): String = when (this) {
+        SideOrder.FRONT_THEN_BACK -> SIDE_ORDER_FRONT_THEN_BACK
+        SideOrder.BACK_THEN_FRONT -> SIDE_ORDER_BACK_THEN_FRONT
+    }
+
+    private fun RepetitionMode.toStorageValue(): String = when (this) {
+        RepetitionMode.NONE -> REPETITION_MODE_NONE
+        RepetitionMode.FIRST_FIRST_SECOND -> REPETITION_MODE_FIRST_FIRST_SECOND
+        RepetitionMode.FIRST_SECOND_SECOND -> REPETITION_MODE_FIRST_SECOND_SECOND
+    }
+
+    private fun parseCardOrder(value: String): CardOrder = when (value) {
+        CARD_ORDER_SORTED, "SORTED" -> CardOrder.SORTED
+        CARD_ORDER_SHUFFLED, "SHUFFLED" -> CardOrder.SHUFFLED
+        else -> CardOrder.SORTED.also { logUnknownSetting("card_order", value, CARD_ORDER_SORTED) }
+    }
+
+    private fun parseSideOrder(value: String): SideOrder = when (value) {
+        SIDE_ORDER_FRONT_THEN_BACK, "FRONT_THEN_BACK" -> SideOrder.FRONT_THEN_BACK
+        SIDE_ORDER_BACK_THEN_FRONT, "BACK_THEN_FRONT" -> SideOrder.BACK_THEN_FRONT
+        else -> SideOrder.FRONT_THEN_BACK.also {
+            logUnknownSetting("side_order", value, SIDE_ORDER_FRONT_THEN_BACK)
+        }
+    }
+
+    private fun parseRepetitionMode(value: String): RepetitionMode = when (value) {
+        REPETITION_MODE_NONE, "NONE" -> RepetitionMode.NONE
+        REPETITION_MODE_FIRST_FIRST_SECOND, "FIRST_FIRST_SECOND", "FIRST_SIDE_CONSECUTIVE" ->
+            RepetitionMode.FIRST_FIRST_SECOND
+        REPETITION_MODE_FIRST_SECOND_SECOND, "FIRST_SECOND_SECOND", "FIRST_SIDE_AFTER_OTHER" ->
+            RepetitionMode.FIRST_SECOND_SECOND
+        else -> RepetitionMode.NONE.also {
+            logUnknownSetting("repetition_mode", value, REPETITION_MODE_NONE)
+        }
+    }
+
+    private fun logUnknownSetting(column: String, value: String, fallback: String) {
+        Log.w(LOG_TAG, "Unknown $column value '$value'; using '$fallback'.")
+    }
 
     private fun findDeckId(db: SQLiteDatabase, name: String): Long? = db.query(
         "decks",
@@ -229,6 +278,14 @@ class SqliteDeckLocalDataSource(
     ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else null }
 
     private companion object {
+        const val LOG_TAG = "SqliteDeckLocalDataSource"
+        const val CARD_ORDER_SORTED = "sorted"
+        const val CARD_ORDER_SHUFFLED = "shuffled"
+        const val SIDE_ORDER_FRONT_THEN_BACK = "front_then_back"
+        const val SIDE_ORDER_BACK_THEN_FRONT = "back_then_front"
+        const val REPETITION_MODE_NONE = "none"
+        const val REPETITION_MODE_FIRST_FIRST_SECOND = "first_first_second"
+        const val REPETITION_MODE_FIRST_SECOND_SECOND = "first_second_second"
         const val DATABASE_VERSION = 4
     }
 }

@@ -1,5 +1,9 @@
 package com.gimpel.fari.core.data.local
 
+import com.gimpel.fari.core.domain.model.CardOrder
+import com.gimpel.fari.core.domain.model.RepetitionMode
+import com.gimpel.fari.core.domain.model.SideOrder
+
 data class LocalCard(
     val fields: List<String>,
     val tags: List<String>,
@@ -25,13 +29,13 @@ data class LocalDeckSummary(
 )
 
 data class LocalDeckPlaybackSettings(
-    val cardOrder: String = "SORTED",
-    val sideOrder: String = "FRONT_THEN_BACK",
+    val cardOrder: CardOrder = CardOrder.SORTED,
+    val sideOrder: SideOrder = SideOrder.FRONT_THEN_BACK,
     val autoPlay: Boolean = false,
     val sidePauseMillis: Long = 1_000L,
     val cardPauseMillis: Long = 2_000L,
     val includedTags: List<String> = emptyList(),
-    val repetitionMode: String = "NONE",
+    val repetitionMode: RepetitionMode = RepetitionMode.NONE,
 )
 
 data class LocalStudyCard(val id: Long, val fields: List<String>, val tags: List<String> = emptyList())

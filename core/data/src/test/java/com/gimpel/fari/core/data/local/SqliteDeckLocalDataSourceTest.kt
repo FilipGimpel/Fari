@@ -2,6 +2,9 @@ package com.gimpel.fari.core.data.local
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.gimpel.fari.core.domain.model.CardOrder
+import com.gimpel.fari.core.domain.model.RepetitionMode
+import com.gimpel.fari.core.domain.model.SideOrder
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -44,13 +47,13 @@ class SqliteDeckLocalDataSourceTest {
             assertEquals(listOf("basic"), dataSource.getStudyDeck(initial.id)?.cards?.single()?.tags)
 
             val settings = LocalDeckPlaybackSettings(
-                cardOrder = "SHUFFLED",
-                sideOrder = "BACK_THEN_FRONT",
+                cardOrder = CardOrder.SHUFFLED,
+                sideOrder = SideOrder.BACK_THEN_FRONT,
                 autoPlay = true,
                 sidePauseMillis = 500L,
                 cardPauseMillis = 1_500L,
                 includedTags = listOf("basic", "greetings"),
-                repetitionMode = "FIRST_SIDE_AFTER_OTHER",
+                repetitionMode = RepetitionMode.FIRST_SECOND_SECOND,
             )
             dataSource.updateDeckPlaybackSettings(initial.id, settings)
 
