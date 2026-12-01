@@ -28,12 +28,15 @@ internal class KokoroModelStore(
     private val workManager = WorkManager.getInstance(appContext)
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private val enqueueMutex = Mutex()
-    private val mutableStatus = MutableStateFlow(initialStatus())
+    private val mutableStatus = MutableStateFlow<TtsModelStatus>(TtsModelStatus.Missing)
 
     override val status: StateFlow<TtsModelStatus> = mutableStatus.asStateFlow()
 
     init {
         scope.launch {
+            if (isModelReady()) {
+                mutableStatus.compareAndSet(TtsModelStatus.Missing, TtsModelStatus.Ready)
+            }
             workManager.getWorkInfosForUniqueWorkFlow(InstallKokoroModelWork.WORK_NAME).collect { workInfos ->
                 mutableStatus.value = statusFor(workInfos)
             }
@@ -58,36 +61,31 @@ internal class KokoroModelStore(
         }
     }
 
-    private fun initialStatus(): TtsModelStatus =
-        if (ModelManager.areTtsModelsReady(appContext, TTS_MODEL, kokoroPack = KokoroPack.MULTILINGUAL)) {
-            TtsModelStatus.Ready
-        } else {
-            TtsModelStatus.Missing
-        }
-
     private suspend fun isModelReady() = withContext(ioDispatcher) {
         ModelManager.areTtsModelsReady(appContext, TTS_MODEL, kokoroPack = KokoroPack.MULTILINGUAL)
     }
 
     private suspend fun statusFor(workInfos: List<WorkInfo>): TtsModelStatus {
-        if (isModelReady()) return TtsModelStatus.Ready
-
         val runTag = InstallKokoroModelWork.currentRunTag(appContext)
         val currentRun = if (runTag == null) emptyList() else workInfos.filter { runTag in it.tags }
         if (currentRun.isEmpty()) {
-            return mutableStatus.value.takeIf { it is TtsModelStatus.Downloading }
-                ?: TtsModelStatus.Missing
+            val currentStatus = mutableStatus.value
+            if (currentStatus is TtsModelStatus.Downloading || currentStatus is TtsModelStatus.Ready) {
+                return currentStatus
+            }
+            return if (isModelReady()) TtsModelStatus.Ready else TtsModelStatus.Missing
         }
 
         val work = currentRun.first()
+        if (work.state == WorkInfo.State.ENQUEUED || work.state == WorkInfo.State.RUNNING) {
+            return TtsModelStatus.Downloading(work.progress.progressFraction())
+        }
+        if (isModelReady()) return TtsModelStatus.Ready
         if (work.state == WorkInfo.State.FAILED) {
             val message = work.outputData.getString(InstallKokoroModelWork.KEY_ERROR_MESSAGE)
                 ?.takeIf(String::isNotBlank)
                 ?: "The Kokoro voice model download failed."
             return TtsModelStatus.Failed(message)
-        }
-        if (work.state == WorkInfo.State.ENQUEUED || work.state == WorkInfo.State.RUNNING) {
-            return TtsModelStatus.Downloading(work.progress.progressFraction())
         }
         return TtsModelStatus.Missing
     }

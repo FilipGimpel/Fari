@@ -109,7 +109,7 @@ git commit -m "feat(deckimport): limit speech languages to Kokoro"
 
 - [x] **Step 1: Add the SDK dependency and API floor**
 
-Add the `audio.soniqo:speech:0.0.28` catalog entry and use it from `:feature:study`. Set `minSdk = 26` in `app/build.gradle.kts` and `feature/study/build.gradle.kts`.
+Add the `audio.soniqo:speech:0.0.28` catalog entry and use it from `:feature:study`. Set `minSdk = 26` in `app/build.gradle.kts` and `feature/study/build.gradle.kts`. Package only `arm64-v8a` and `x86_64`, the ABIs shipped by the SDK's native speech library.
 
 - [x] **Step 2: Add the Kokoro voice map**
 

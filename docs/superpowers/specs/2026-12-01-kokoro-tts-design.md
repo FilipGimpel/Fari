@@ -11,6 +11,7 @@ Replace the study feature's offline Supertonic 3 speech with the multilingual Ko
 - Preserve background download progress, retry, failure, and playback cancellation behavior.
 - Limit new deck language choices to Kokoro's eight multilingual languages: English (`en`), French (`fr`), Spanish (`es`), Italian (`it`), Portuguese (`pt`), Hindi (`hi`), Japanese (`ja`), and Chinese (`zh`). Use the default voice for each: `af_heart`, `ff_siwis`, `ef_dora`, `if_sara`, `pf_dora`, `hf_alpha`, `jf_alpha`, and `zf_xiaobei` respectively.
 - Raise the app and study feature minimum SDK to API 26, which is the SDK's declared minimum.
+- Package only `arm64-v8a` and `x86_64`, the ABIs that the SDK's native speech library provides.
 - Keep audio caching keyed by model version, text, language, and voice.
 
 ## Non-goals

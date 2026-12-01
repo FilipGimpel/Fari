@@ -176,7 +176,7 @@ private fun ModelSetupContent(
     }
 }
 
-private const val MODEL_LICENSE_URL = "https://huggingface.co/csukuangfj/kokoro-multi-lang-v1_0/blob/main/LICENSE"
+private const val MODEL_LICENSE_URL = "https://huggingface.co/soniqo/Kokoro-82M-ONNX"
 
 @Composable
 private fun StudyCardContent(

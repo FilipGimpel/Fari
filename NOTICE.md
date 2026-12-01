@@ -15,11 +15,15 @@ for this application and any modifications to eSpeak NG are available in this re
 
 ---
 
-## Supertonic 3 (Model Weights)
-- **Project:** https://huggingface.co/Supertone/supertonic-3
-- **Copyright:** Copyright (c) 2026 Supertone Inc.
-- **License:** OpenRAIL-M; see https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE
-- **Runtime package:** sherpa-onnx int8 model archive, downloaded on-device from https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models
+## Kokoro 82M (Model Weights)
+- **Project:** https://huggingface.co/soniqo/Kokoro-82M-ONNX
+- **License:** Apache License 2.0; see the model card for license and source details.
+- **Distribution:** TTS model files are downloaded on-device through the speech-android SDK's TTS-only model manager.
+
+## speech-android SDK
+- **Project:** https://github.com/soniqo/speech-android
+- **Copyright:** Copyright 2026 Soniqo
+- **License:** Apache License 2.0; see https://github.com/soniqo/speech-android/blob/main/LICENSE
 
 ---
 
