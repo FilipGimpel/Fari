@@ -42,11 +42,11 @@
 - Consumes: the design approved by the partner.
 - Produces: committed design and implementation plan for the PR.
 
-- [ ] **Step 1: Force-add the approved documents**
+- [x] **Step 1: Force-add the approved documents**
 
 The repository ignores `docs/`, so stage these two reviewed files with `git add -f` and verify both appear in the staged diff.
 
-- [ ] **Step 2: Commit the documents**
+- [x] **Step 2: Commit the documents**
 
 ```bash
 git commit -m "docs: record Kokoro migration design and plan"
@@ -65,23 +65,23 @@ git commit -m "docs: record Kokoro migration design and plan"
 - Consumes: `SupportedSpeechLanguages.all` and `SupportedSpeechLanguages.codes`.
 - Produces: the exact selectable language codes `en`, `fr`, `es`, `it`, `pt`, `hi`, `ja`, `zh`; show Portuguese as Brazilian and Chinese as Mandarin.
 
-- [ ] **Step 1: Replace the supported-language list**
+- [x] **Step 1: Replace the supported-language list**
 
 Keep the existing `SpeechLanguage` model and name lookup. Set the eight entries to English (US), French, Spanish, Italian, Portuguese (Brazil), Hindi, Japanese, and Chinese (Mandarin), using the codes from the global constraints.
 
-Update the parallel flag lookup for the same eight codes: use the Brazilian flag for `pt` and add the Chinese flag for `zh`.
+Update the parallel flag lookup for the same eight codes: use the US flag for `en`, Brazilian flag for `pt`, and Chinese flag for `zh`.
 
-- [ ] **Step 2: Update the deck-import explanation**
+- [x] **Step 2: Update the deck-import explanation**
 
 Replace the Supertonic/31-language sentence with a Kokoro/8-language explanation. The language options continue to come from `GetAvailableLanguagesUseCase`, so no second list is added.
 
-- [ ] **Step 3: Build the app**
+- [x] **Step 3: Build the app**
 
 Run: `./gradlew :app:assembleDebug`
 
 Expected: `BUILD SUCCESSFUL`; the import screen compiles with language choices derived from the eight-entry catalog.
 
-- [ ] **Step 4: Commit the language slice**
+- [x] **Step 4: Commit the language slice**
 
 ```bash
 git add core/domain/src/main/kotlin/com/gimpel/fari/core/domain/model/SupportedSpeechLanguages.kt feature/deckimport/src/main/java/com/gimpel/fari/feature/deckimport/presentation/DeckImportScreen.kt feature/deckimport/src/main/java/com/gimpel/fari/feature/deckimport/domain/GetAvailableLanguagesUseCase.kt

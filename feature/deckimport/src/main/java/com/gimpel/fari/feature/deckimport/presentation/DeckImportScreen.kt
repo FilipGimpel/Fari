@@ -165,7 +165,7 @@ fun DeckImportScreen(
                 Text("${state.enabledDeckCount} of ${state.decks.size} enabled", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
             }
             Text(
-                "Supertonic 3 speech is available for 31 languages. Choose a language for each card side.",
+                "Kokoro speech supports 8 languages. Choose a language for each card side.",
                 modifier = Modifier.padding(horizontal = FariDimensions.space2),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall,
