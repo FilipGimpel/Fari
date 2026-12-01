@@ -52,19 +52,19 @@ class CreateStudySessionUseCaseTest {
         assertEquals(listOf(StudySide.FRONT, StudySide.BACK), sequence(SideOrder.FRONT_THEN_BACK, RepetitionMode.NONE))
         assertEquals(
             listOf(StudySide.FRONT, StudySide.FRONT, StudySide.BACK),
-            sequence(SideOrder.FRONT_THEN_BACK, RepetitionMode.FIRST_SIDE_CONSECUTIVE),
+            sequence(SideOrder.FRONT_THEN_BACK, RepetitionMode.FIRST_FIRST_SECOND),
         )
         assertEquals(
             listOf(StudySide.FRONT, StudySide.BACK, StudySide.FRONT),
-            sequence(SideOrder.FRONT_THEN_BACK, RepetitionMode.FIRST_SIDE_AFTER_OTHER),
+            sequence(SideOrder.FRONT_THEN_BACK, RepetitionMode.FIRST_SECOND_SECOND),
         )
         assertEquals(
             listOf(StudySide.BACK, StudySide.BACK, StudySide.FRONT),
-            sequence(SideOrder.BACK_THEN_FRONT, RepetitionMode.FIRST_SIDE_CONSECUTIVE),
+            sequence(SideOrder.BACK_THEN_FRONT, RepetitionMode.FIRST_FIRST_SECOND),
         )
         assertEquals(
             listOf(StudySide.BACK, StudySide.FRONT, StudySide.BACK),
-            sequence(SideOrder.BACK_THEN_FRONT, RepetitionMode.FIRST_SIDE_AFTER_OTHER),
+            sequence(SideOrder.BACK_THEN_FRONT, RepetitionMode.FIRST_SECOND_SECOND),
         )
     }
 

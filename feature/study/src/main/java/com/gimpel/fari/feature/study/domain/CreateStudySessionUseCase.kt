@@ -32,8 +32,8 @@ class CreateStudySessionUseCase {
         val second = if (first == StudySide.FRONT) StudySide.BACK else StudySide.FRONT
         return when (repetitionMode) {
             RepetitionMode.NONE -> listOf(first, second)
-            RepetitionMode.FIRST_SIDE_CONSECUTIVE -> listOf(first, first, second)
-            RepetitionMode.FIRST_SIDE_AFTER_OTHER -> listOf(first, second, first)
+            RepetitionMode.FIRST_FIRST_SECOND -> listOf(first, first, second)
+            RepetitionMode.FIRST_SECOND_SECOND -> listOf(first, second, first)
         }
     }
 }

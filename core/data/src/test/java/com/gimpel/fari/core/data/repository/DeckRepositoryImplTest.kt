@@ -58,7 +58,7 @@ class DeckRepositoryImplTest {
             sideOrder = SideOrder.BACK_THEN_FRONT,
             autoPlay = true,
             includedTags = setOf("greetings"),
-            repetitionMode = RepetitionMode.FIRST_SIDE_AFTER_OTHER,
+            repetitionMode = RepetitionMode.FIRST_SECOND_SECOND,
         )
 
         repository.updateDeckPlaybackSettings(summary.id, settings)

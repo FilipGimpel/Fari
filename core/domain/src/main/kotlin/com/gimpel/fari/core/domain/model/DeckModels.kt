@@ -31,7 +31,7 @@ enum class CardOrder { SORTED, SHUFFLED }
 
 enum class SideOrder { FRONT_THEN_BACK, BACK_THEN_FRONT }
 
-enum class RepetitionMode { NONE, FIRST_SIDE_CONSECUTIVE, FIRST_SIDE_AFTER_OTHER }
+enum class RepetitionMode { NONE, FIRST_FIRST_SECOND, FIRST_SECOND_SECOND }
 
 data class DeckPlaybackSettings(
     val cardOrder: CardOrder = CardOrder.SORTED,
