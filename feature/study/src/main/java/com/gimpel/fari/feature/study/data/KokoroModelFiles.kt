@@ -4,8 +4,6 @@ import android.content.Context
 import android.net.Uri
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import org.json.JSONArray
-import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
@@ -15,10 +13,9 @@ internal object KokoroModelFiles {
     const val MODEL_VERSION = "kokoro-multi-lang-v1_0-f7b96bb6"
 
     private const val MODEL_DIRECTORY = "kokoro-multi-lang-v1_0"
-    private const val MANIFEST_FILE = ".snapshot-manifest.json"
+    private const val MODEL_MANIFEST_ASSET = "kokoro-multi-lang-v1_0.manifest"
     private const val MODEL_REVISION = "f7b96bb6bef5c5da4d3aa4f4e0498fbbf62dc78b"
     private const val MODEL_BASE_URL = "https://huggingface.co/csukuangfj/kokoro-multi-lang-v1_0"
-    private const val TREE_URL = "$MODEL_BASE_URL/tree/$MODEL_REVISION?recursive=true&expand=false"
     private const val FILES_URL = "$MODEL_BASE_URL/resolve/$MODEL_REVISION/"
 
     private const val MAX_FILE_COUNT = 500
@@ -76,9 +73,8 @@ internal object KokoroModelFiles {
         staging.deleteRecursively()
         check(staging.mkdirs() || staging.isDirectory) { "Could not prepare the voice model directory." }
 
-        val files = snapshotFiles()
+        val files = snapshotFiles(context)
         val totalBytes = validateManifest(files)
-        writeSnapshotManifest(staging, files)
         onProgress(0L, totalBytes)
 
         var completedBytes = 0L
@@ -102,7 +98,7 @@ internal object KokoroModelFiles {
         val staging = stagingDirectory(context)
         check(staging.isDirectory) { "The downloaded Kokoro model files are missing." }
 
-        val files = readSnapshotManifest(staging)
+        val files = snapshotFiles(context)
         val totalBytes = validateManifest(files)
         onProgress(0L, totalBytes)
         var checkedBytes = 0L
@@ -122,7 +118,6 @@ internal object KokoroModelFiles {
         validateRequiredAssets(staging)
         onProgress(totalBytes, totalBytes)
 
-        check(File(staging, MANIFEST_FILE).delete()) { "The Kokoro snapshot manifest could not be removed." }
         File(staging, ".installed-version").writeText(MODEL_VERSION)
         val installed = File(root(context), MODEL_DIRECTORY)
         val previous = File(root(context), "$MODEL_DIRECTORY.old")
@@ -138,51 +133,20 @@ internal object KokoroModelFiles {
         previous.deleteRecursively()
     }
 
-    private suspend fun snapshotFiles(): List<SnapshotFile> {
-        val connection = openConnection(TREE_URL)
-        try {
-            connection.connect()
-            check(connection.responseCode in 200..299) {
-                "Could not read the Kokoro model file list (HTTP ${connection.responseCode})."
-            }
-            val response = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            val entries = JSONArray(response)
-            val files = buildList {
-                for (index in 0 until entries.length()) {
-                    currentCoroutineContext().ensureActive()
-                    val entry = entries.getJSONObject(index)
-                    if (entry.optString("type") != "file") continue
-                    val path = entry.optString("path")
-                    if (path == ".gitattributes") continue
-                    add(SnapshotFile(path = path, size = entry.optLong("size", -1L)))
+    private fun snapshotFiles(context: Context): List<SnapshotFile> =
+        context.assets.open(MODEL_MANIFEST_ASSET).bufferedReader(Charsets.UTF_8).useLines { lines ->
+            lines
+                .map { it.trimEnd() }
+                .filter { it.isNotBlank() && !it.startsWith("#") }
+                .map { line ->
+                    val separator = line.indexOf('\t')
+                    check(separator > 0) { "The bundled Kokoro file manifest is malformed." }
+                    val size = line.substring(0, separator).toLongOrNull()
+                    check(size != null) { "The bundled Kokoro file manifest has an invalid size." }
+                    SnapshotFile(path = line.substring(separator + 1), size = size)
                 }
-            }
-            validateManifest(files)
-            return files
-        } finally {
-            connection.disconnect()
+                .toList()
         }
-    }
-
-    private fun writeSnapshotManifest(directory: File, files: List<SnapshotFile>) {
-        val manifest = JSONArray()
-        files.forEach { file ->
-            manifest.put(JSONObject().put("path", file.path).put("size", file.size))
-        }
-        File(directory, MANIFEST_FILE).writeText(manifest.toString())
-    }
-
-    private fun readSnapshotManifest(directory: File): List<SnapshotFile> {
-        val manifestFile = File(directory, MANIFEST_FILE)
-        check(manifestFile.isFile) { "The downloaded Kokoro snapshot manifest is missing." }
-        val entries = JSONArray(manifestFile.readText())
-        return buildList {
-            for (index in 0 until entries.length()) {
-                val entry = entries.getJSONObject(index)
-                add(SnapshotFile(entry.getString("path"), entry.getLong("size")))
-            }
-        }
-    }
 
     private suspend fun downloadFile(
         file: SnapshotFile,
