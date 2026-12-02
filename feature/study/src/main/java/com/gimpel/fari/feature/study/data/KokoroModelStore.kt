@@ -18,7 +18,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 
-internal class SupertonicModelStore(
+internal class KokoroModelStore(
     context: Context,
     private val ioDispatcher: CoroutineDispatcher,
 ) : TtsModelRepository {
@@ -32,66 +32,66 @@ internal class SupertonicModelStore(
 
     init {
         scope.launch {
-            workManager.getWorkInfosForUniqueWorkFlow(InstallSupertonicModelWork.WORK_NAME).collect { workInfos ->
+            workManager.getWorkInfosForUniqueWorkFlow(InstallKokoroModelWork.WORK_NAME).collect { workInfos ->
                 mutableStatus.value = statusFor(workInfos)
             }
         }
     }
 
     override suspend fun download() = enqueueMutex.withLock {
-        if (withContext(ioDispatcher) { SupertonicModelFiles.isInstalled(appContext) }) {
+        if (withContext(ioDispatcher) { KokoroModelFiles.isInstalled(appContext) }) {
             mutableStatus.value = TtsModelStatus.Ready
             return@withLock
         }
-        if (mutableStatus.value is TtsModelStatus.Downloading || mutableStatus.value is TtsModelStatus.Extracting) {
+        if (mutableStatus.value is TtsModelStatus.Downloading || mutableStatus.value is TtsModelStatus.Preparing) {
             return@withLock
         }
         mutableStatus.value = TtsModelStatus.Downloading(progress = null)
-        InstallSupertonicModelWork.enqueue(appContext, ExistingWorkPolicy.REPLACE)
+        InstallKokoroModelWork.enqueue(appContext, ExistingWorkPolicy.REPLACE)
     }
 
-    fun installedModelDirectory(): File? = SupertonicModelFiles.installedDirectory(appContext)
+    fun installedModelDirectory(): File? = KokoroModelFiles.installedDirectory(appContext)
 
     private fun initialStatus(): TtsModelStatus =
-        if (SupertonicModelFiles.isInstalled(appContext)) TtsModelStatus.Ready else TtsModelStatus.Missing
+        if (KokoroModelFiles.isInstalled(appContext)) TtsModelStatus.Ready else TtsModelStatus.Missing
 
     private fun statusFor(workInfos: List<WorkInfo>): TtsModelStatus {
-        if (SupertonicModelFiles.isInstalled(appContext)) return TtsModelStatus.Ready
-        val runTag = InstallSupertonicModelWork.currentRunTag(appContext)
+        if (KokoroModelFiles.isInstalled(appContext)) return TtsModelStatus.Ready
+        val runTag = InstallKokoroModelWork.currentRunTag(appContext)
         val currentRun = if (runTag == null) emptyList() else workInfos.filter { runTag in it.tags }
         if (currentRun.isEmpty()) {
             return mutableStatus.value.takeIf {
-                it is TtsModelStatus.Downloading || it is TtsModelStatus.Extracting
+                it is TtsModelStatus.Downloading || it is TtsModelStatus.Preparing
             } ?: TtsModelStatus.Missing
         }
 
         val failedWork = currentRun.firstOrNull { it.state == WorkInfo.State.FAILED }
         if (failedWork != null) {
-            val message = failedWork.outputData.getString(InstallSupertonicModelWork.KEY_ERROR_MESSAGE)
+            val message = failedWork.outputData.getString(InstallKokoroModelWork.KEY_ERROR_MESSAGE)
                 ?.takeIf(String::isNotBlank)
                 ?: "The voice model could not be prepared."
             return TtsModelStatus.Failed(message)
         }
 
-        val download = currentRun.firstOrNull { InstallSupertonicModelWork.DOWNLOAD_TAG in it.tags }
-        val extraction = currentRun.firstOrNull { InstallSupertonicModelWork.EXTRACTION_TAG in it.tags }
+        val download = currentRun.firstOrNull { InstallKokoroModelWork.DOWNLOAD_TAG in it.tags }
+        val preparing = currentRun.firstOrNull { InstallKokoroModelWork.PREPARING_TAG in it.tags }
         if (download?.state == WorkInfo.State.ENQUEUED || download?.state == WorkInfo.State.RUNNING) {
             return TtsModelStatus.Downloading(download.progress.progressFraction())
         }
-        if (download?.state == WorkInfo.State.SUCCEEDED && extraction?.state == WorkInfo.State.SUCCEEDED) {
+        if (download?.state == WorkInfo.State.SUCCEEDED && preparing?.state == WorkInfo.State.SUCCEEDED) {
             return TtsModelStatus.Missing
         }
-        if (download?.state == WorkInfo.State.SUCCEEDED || extraction?.state == WorkInfo.State.ENQUEUED ||
-            extraction?.state == WorkInfo.State.BLOCKED || extraction?.state == WorkInfo.State.RUNNING
+        if (download?.state == WorkInfo.State.SUCCEEDED || preparing?.state == WorkInfo.State.ENQUEUED ||
+            preparing?.state == WorkInfo.State.BLOCKED || preparing?.state == WorkInfo.State.RUNNING
         ) {
-            return TtsModelStatus.Extracting(extraction?.progress?.progressFraction())
+            return TtsModelStatus.Preparing(preparing?.progress?.progressFraction())
         }
         return TtsModelStatus.Missing
     }
 
     private fun androidx.work.Data.progressFraction(): Float? {
-        val total = getLong(InstallSupertonicModelWork.KEY_TOTAL_BYTES, -1L)
-        val done = getLong(InstallSupertonicModelWork.KEY_DONE_BYTES, 0L)
+        val total = getLong(InstallKokoroModelWork.KEY_TOTAL_BYTES, -1L)
+        val done = getLong(InstallKokoroModelWork.KEY_DONE_BYTES, 0L)
         return if (total > 0L) (done.toFloat() / total).coerceIn(0f, 1f) else null
     }
 }

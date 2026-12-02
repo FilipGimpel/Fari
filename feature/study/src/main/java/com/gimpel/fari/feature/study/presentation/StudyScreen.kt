@@ -149,14 +149,14 @@ private fun ModelSetupContent(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(FariDimensions.space12, Alignment.CenterVertically),
     ) {
-        Text("Prepare Supertonic 3 speech", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+        Text("Prepare Kokoro speech", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
         Text(
             "The multilingual voice model is downloaded separately from the app and kept on this device. After setup, card speech works offline.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
         )
-        Text("Model weights are licensed under OpenRAIL-M.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        Text("Model weights are licensed under Apache 2.0.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         TextButton(onClick = { uriHandler.openUri(MODEL_LICENSE_URL) }) { Text("Read model license") }
         when (status) {
             is TtsModelStatus.Downloading -> {
@@ -167,7 +167,7 @@ private fun ModelSetupContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            is TtsModelStatus.Extracting -> {
+            is TtsModelStatus.Preparing -> {
                 if (status.progress == null) CircularProgressIndicator()
                 else CircularProgressIndicator(progress = { status.progress })
                 Text(
@@ -184,7 +184,7 @@ private fun ModelSetupContent(
     }
 }
 
-private const val MODEL_LICENSE_URL = "https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE"
+private const val MODEL_LICENSE_URL = "https://huggingface.co/csukuangfj/kokoro-multi-lang-v1_0/blob/main/LICENSE"
 
 @Composable
 private fun StudyCardContent(

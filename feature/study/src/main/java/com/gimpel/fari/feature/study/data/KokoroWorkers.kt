@@ -10,14 +10,14 @@ import kotlinx.coroutines.withContext
 
 internal enum class WorkType(val title: String, val progressVerb: String) {
     DOWNLOAD(title = "Downloading voice model", progressVerb = "downloaded"),
-    EXTRACTION(title = "Preparing voice model", progressVerb = "prepared"),
+    PREPARING(title = "Preparing voice model", progressVerb = "checked"),
 }
 
 /**
  * Shared flow for one stage of the model install: report progress, run the stage on
  * the IO dispatcher, and turn any failure into a notification plus a failed result.
  */
-internal abstract class SupertonicStageWorker(
+internal abstract class KokoroStageWorker(
     context: Context,
     parameters: WorkerParameters,
     private val workType: WorkType,
@@ -42,15 +42,15 @@ internal abstract class SupertonicStageWorker(
     } catch (e: Exception) {
         val message = e.message ?: fallbackError
         TtsModelNotifications.showFailure(applicationContext, message)
-        Result.failure(workDataOf(InstallSupertonicModelWork.KEY_ERROR_MESSAGE to message))
+        Result.failure(workDataOf(InstallKokoroModelWork.KEY_ERROR_MESSAGE to message))
     }
 
     private suspend fun reportProgress(doneBytes: Long, totalBytes: Long?) {
         val knownTotal = totalBytes?.takeIf { it > 0L }
         setProgress(
             workDataOf(
-                InstallSupertonicModelWork.KEY_DONE_BYTES to doneBytes,
-                InstallSupertonicModelWork.KEY_TOTAL_BYTES to (knownTotal ?: InstallSupertonicModelWork.UNKNOWN_TOTAL),
+                InstallKokoroModelWork.KEY_DONE_BYTES to doneBytes,
+                InstallKokoroModelWork.KEY_TOTAL_BYTES to (knownTotal ?: InstallKokoroModelWork.UNKNOWN_TOTAL),
             ),
         )
         setForeground(
@@ -66,31 +66,31 @@ internal abstract class SupertonicStageWorker(
     }
 }
 
-internal class SupertonicDownloadWorker(
+internal class KokoroDownloadWorker(
     context: Context,
     parameters: WorkerParameters,
-) : SupertonicStageWorker(
+) : KokoroStageWorker(
     context = context,
     parameters = parameters,
     workType = WorkType.DOWNLOAD,
     fallbackError = "The voice model download failed.",
 ) {
     override suspend fun runStage(onProgress: suspend (done: Long, total: Long?) -> Unit) {
-        SupertonicModelFiles.downloadArchive(applicationContext, onProgress)
+        KokoroModelFiles.downloadSnapshot(applicationContext, onProgress)
     }
 }
 
-internal class SupertonicExtractionWorker(
+internal class KokoroPrepareWorker(
     context: Context,
     parameters: WorkerParameters,
-) : SupertonicStageWorker(
+) : KokoroStageWorker(
     context = context,
     parameters = parameters,
-    workType = WorkType.EXTRACTION,
+    workType = WorkType.PREPARING,
     fallbackError = "The voice model could not be prepared.",
 ) {
     override suspend fun runStage(onProgress: suspend (done: Long, total: Long?) -> Unit) {
-        SupertonicModelFiles.extractArchive(applicationContext, onProgress)
+        KokoroModelFiles.prepareAndInstall(applicationContext, onProgress)
     }
 
     override fun onSuccess() {
