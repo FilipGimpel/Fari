@@ -32,6 +32,7 @@ dependencies {
     implementation(libs.koin.compose)
     implementation(libs.koin.compose.viewmodel)
     implementation(libs.apache.commons.compress)
+    implementation(libs.kuromoji.ipadic)
     implementation(libs.sherpa.onnx.android)
 
     testImplementation(libs.junit)

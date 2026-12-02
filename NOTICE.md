@@ -15,11 +15,17 @@ for this application and any modifications to eSpeak NG are available in this re
 
 ---
 
-## Supertonic 3 (Model Weights)
-- **Project:** https://huggingface.co/Supertone/supertonic-3
-- **Copyright:** Copyright (c) 2026 Supertone Inc.
-- **License:** OpenRAIL-M; see https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE
-- **Runtime package:** sherpa-onnx int8 model archive, downloaded on-device from https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models
+## Kuromoji IPADIC
+- **Project:** https://www.atilika.com/en/kuromoji/
+- **License:** Apache License 2.0; see the upstream Kuromoji IPADIC package notice.
+- **Purpose:** Japanese kanji readings are converted to kana before eSpeak NG phonemization.
+
+---
+
+## Kokoro multi-lang v1.0 (Model Weights)
+- **Project:** https://huggingface.co/csukuangfj/kokoro-multi-lang-v1_0
+- **License:** Apache License 2.0; see https://huggingface.co/csukuangfj/kokoro-multi-lang-v1_0/blob/main/LICENSE
+- **Runtime package:** model snapshot and multilingual eSpeak NG data, downloaded on-device from Hugging Face.
 
 ---
 

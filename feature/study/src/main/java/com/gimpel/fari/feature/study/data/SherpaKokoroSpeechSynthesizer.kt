@@ -3,13 +3,12 @@ package com.gimpel.fari.feature.study.data
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
-import com.gimpel.fari.core.domain.model.SupportedSpeechLanguages
 import com.gimpel.fari.feature.study.domain.SpeechSynthesizer
 import com.k2fsa.sherpa.onnx.GenerationConfig
 import com.k2fsa.sherpa.onnx.OfflineTts
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig
+import com.k2fsa.sherpa.onnx.OfflineTtsKokoroModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
-import com.k2fsa.sherpa.onnx.OfflineTtsSupertonicModelConfig
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -20,8 +19,8 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
-internal class SherpaSupertonicSpeechSynthesizer(
-    private val modelStore: SupertonicModelStore,
+internal class SherpaKokoroSpeechSynthesizer(
+    private val modelStore: KokoroModelStore,
     private val audioCache: TtsAudioCache,
     private val workerDispatcher: CoroutineDispatcher,
     private val playbackDispatcher: CoroutineDispatcher,
@@ -35,9 +34,9 @@ internal class SherpaSupertonicSpeechSynthesizer(
     @Volatile private var tts: OfflineTts? = null
 
     override suspend fun speak(text: String, languageCode: String) {
-        require(languageCode in SupportedSpeechLanguages.codes) {
-            "Supertonic 3 does not support the language code '$languageCode'."
-        }
+        val languageVoice = KokoroLanguageCodes.forLanguage(languageCode)
+        val espeakVoice = languageVoice.espeakLanguageCode
+        val speakerId = languageVoice.speakerId
         if (text.isBlank()) return
         enterSpeak()
         try {
@@ -46,22 +45,25 @@ internal class SherpaSupertonicSpeechSynthesizer(
                 val cacheKey = audioCache.keyFor(
                     text = text,
                     languageCode = languageCode,
-                    modelVersion = SupertonicModelFiles.MODEL_VERSION,
-                    speakerId = DEFAULT_SPEAKER_ID,
+                    modelVersion = KokoroModelFiles.MODEL_VERSION,
+                    speakerId = speakerId,
                     speed = SPEECH_SPEED,
-                    steps = DIFFUSION_STEPS,
                 )
                 var audio = audioCache.read(cacheKey)
                 if (audio == null) {
+                    val synthesisText = if (languageCode == JAPANESE_LANGUAGE_CODE) {
+                        withContext(workerDispatcher) { JapaneseTextNormalizer.toKana(text) }
+                    } else {
+                        text
+                    }
                     val engine = withContext(workerDispatcher) { getEngine() }
                     val generated = withContext(workerDispatcher) {
                         engine.generateWithConfig(
-                            text = text,
+                            text = synthesisText,
                             config = GenerationConfig(
-                                sid = DEFAULT_SPEAKER_ID,
+                                sid = speakerId,
                                 speed = SPEECH_SPEED,
-                                numSteps = DIFFUSION_STEPS,
-                                extra = mapOf("lang" to languageCode),
+                                extra = mapOf("lang" to espeakVoice),
                             ),
                         )
                     }
@@ -105,23 +107,25 @@ internal class SherpaSupertonicSpeechSynthesizer(
     private fun getEngine(): OfflineTts {
         tts?.let { return it }
         val directory = modelStore.installedModelDirectory()
-            ?: error("Download the Supertonic 3 voice model before playing cards.")
+            ?: error("Download the Kokoro voice model before playing cards.")
         return OfflineTts(
             config = OfflineTtsConfig(
                 model = OfflineTtsModelConfig(
-                    supertonic = OfflineTtsSupertonicModelConfig(
-                        durationPredictor = File(directory, "duration_predictor.int8.onnx").absolutePath,
-                        textEncoder = File(directory, "text_encoder.int8.onnx").absolutePath,
-                        vectorEstimator = File(directory, "vector_estimator.int8.onnx").absolutePath,
-                        vocoder = File(directory, "vocoder.int8.onnx").absolutePath,
-                        ttsJson = File(directory, "tts.json").absolutePath,
-                        unicodeIndexer = File(directory, "unicode_indexer.bin").absolutePath,
-                        voiceStyle = File(directory, "voice.bin").absolutePath,
+                    kokoro = OfflineTtsKokoroModelConfig(
+                        model = File(directory, "model.onnx").absolutePath,
+                        voices = File(directory, "voices.bin").absolutePath,
+                        tokens = File(directory, "tokens.txt").absolutePath,
+                        dataDir = File(directory, "espeak-ng-data").absolutePath,
+                        lexicon = listOf("lexicon-us-en.txt", "lexicon-gb-en.txt", "lexicon-zh.txt")
+                            .joinToString(",") { File(directory, it).absolutePath },
+                        dictDir = File(directory, "dict").absolutePath,
                     ),
                     numThreads = THREAD_COUNT,
                     debug = false,
                     provider = "cpu",
                 ),
+                ruleFsts = listOf("phone-zh.fst", "date-zh.fst", "number-zh.fst")
+                    .joinToString(",") { File(directory, it).absolutePath },
             ),
         ).also { tts = it }
     }
@@ -192,8 +196,7 @@ internal class SherpaSupertonicSpeechSynthesizer(
     }
 
     private companion object {
-        const val DEFAULT_SPEAKER_ID = 0
-        const val DIFFUSION_STEPS = 8
+        const val JAPANESE_LANGUAGE_CODE = "ja"
         const val SPEECH_SPEED = 1f
         const val THREAD_COUNT = 2
         const val PCM_CHUNK_SIZE = 4096
