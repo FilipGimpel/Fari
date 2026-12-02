@@ -34,6 +34,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
     buildFeatures { compose = true }
+    packaging {
+        resources.excludes += "/META-INF/CONTRIBUTORS.md"
+        resources.pickFirsts += "/META-INF/LICENSE.md"
+    }
 }
 
 dependencies {

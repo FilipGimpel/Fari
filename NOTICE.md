@@ -15,6 +15,13 @@ for this application and any modifications to eSpeak NG are available in this re
 
 ---
 
+## Kuromoji IPADIC
+- **Project:** https://www.atilika.com/en/kuromoji/
+- **License:** Apache License 2.0; see the upstream Kuromoji IPADIC package notice.
+- **Purpose:** Japanese kanji readings are converted to kana before eSpeak NG phonemization.
+
+---
+
 ## Kokoro multi-lang v1.0 (Model Weights)
 - **Project:** https://huggingface.co/csukuangfj/kokoro-multi-lang-v1_0
 - **License:** Apache License 2.0; see https://huggingface.co/csukuangfj/kokoro-multi-lang-v1_0/blob/main/LICENSE

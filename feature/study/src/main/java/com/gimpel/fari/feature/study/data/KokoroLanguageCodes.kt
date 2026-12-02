@@ -47,4 +47,13 @@ internal object KokoroLanguageCodes {
     fun forLanguage(languageCode: String): String =
         espeakVoices[languageCode]
             ?: error("No eSpeak voice is mapped for '$languageCode'.")
+
+    fun speakerId(languageCode: String): Int =
+        when (languageCode) {
+            "ja" -> JAPANESE_SPEAKER_ID
+            else -> DEFAULT_SPEAKER_ID
+        }
+
+    private const val DEFAULT_SPEAKER_ID = 0
+    private const val JAPANESE_SPEAKER_ID = 37
 }

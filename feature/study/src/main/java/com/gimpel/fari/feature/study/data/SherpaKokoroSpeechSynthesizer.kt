@@ -39,6 +39,7 @@ internal class SherpaKokoroSpeechSynthesizer(
             "Kokoro does not have a phonemizer mapping for the language code '$languageCode'."
         }
         val espeakVoice = KokoroLanguageCodes.forLanguage(languageCode)
+        val speakerId = KokoroLanguageCodes.speakerId(languageCode)
         if (text.isBlank()) return
         enterSpeak()
         try {
@@ -48,17 +49,22 @@ internal class SherpaKokoroSpeechSynthesizer(
                     text = text,
                     languageCode = languageCode,
                     modelVersion = KokoroModelFiles.MODEL_VERSION,
-                    speakerId = DEFAULT_SPEAKER_ID,
+                    speakerId = speakerId,
                     speed = SPEECH_SPEED,
                 )
                 var audio = audioCache.read(cacheKey)
                 if (audio == null) {
+                    val synthesisText = if (languageCode == JAPANESE_LANGUAGE_CODE) {
+                        withContext(workerDispatcher) { JapaneseTextNormalizer.toKana(text) }
+                    } else {
+                        text
+                    }
                     val engine = withContext(workerDispatcher) { getEngine() }
                     val generated = withContext(workerDispatcher) {
                         engine.generateWithConfig(
-                            text = text,
+                            text = synthesisText,
                             config = GenerationConfig(
-                                sid = DEFAULT_SPEAKER_ID,
+                                sid = speakerId,
                                 speed = SPEECH_SPEED,
                                 extra = mapOf("lang" to espeakVoice),
                             ),
@@ -193,7 +199,7 @@ internal class SherpaKokoroSpeechSynthesizer(
     }
 
     private companion object {
-        const val DEFAULT_SPEAKER_ID = 0
+        const val JAPANESE_LANGUAGE_CODE = "ja"
         const val SPEECH_SPEED = 1f
         const val THREAD_COUNT = 2
         const val PCM_CHUNK_SIZE = 4096
