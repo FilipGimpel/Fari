@@ -172,7 +172,7 @@ internal fun DeckSettingsSheet(
                         val label = when (mode) {
                             RepetitionMode.NONE -> "No repetition"
                             RepetitionMode.FIRST_FIRST_SECOND -> "Repeat before the other side"
-                            RepetitionMode.FIRST_SECOND_SECOND -> "Repeat after the other side"
+                            RepetitionMode.FIRST_SECOND_FIRST -> "Repeat after the other side"
                         }
                         FilterChip(
                             selected = settings.repetitionMode == mode,
@@ -219,7 +219,7 @@ private fun formatPause(valueMillis: Long): String =
 private fun repetitionPreview(firstSide: String, secondSide: String, mode: RepetitionMode): String = when (mode) {
     RepetitionMode.NONE -> "$firstSide → $secondSide"
     RepetitionMode.FIRST_FIRST_SECOND -> "$firstSide → $firstSide → $secondSide"
-    RepetitionMode.FIRST_SECOND_SECOND -> "$firstSide → $secondSide → $firstSide"
+    RepetitionMode.FIRST_SECOND_FIRST -> "$firstSide → $secondSide → $firstSide"
 }
 
 internal fun visibleTagFilters(tagCounts: Map<String, Int>, selectedTags: Set<String>): Map<String, Int> =

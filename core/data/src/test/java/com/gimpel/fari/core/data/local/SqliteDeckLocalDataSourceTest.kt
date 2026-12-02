@@ -53,7 +53,7 @@ class SqliteDeckLocalDataSourceTest {
                 sidePauseMillis = 500L,
                 cardPauseMillis = 1_500L,
                 includedTags = listOf("basic", "greetings"),
-                repetitionMode = RepetitionMode.FIRST_SECOND_SECOND,
+                repetitionMode = RepetitionMode.FIRST_SECOND_FIRST,
             )
             dataSource.updateDeckPlaybackSettings(initial.id, settings)
 

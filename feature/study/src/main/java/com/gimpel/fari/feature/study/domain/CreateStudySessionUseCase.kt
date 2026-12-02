@@ -33,7 +33,7 @@ class CreateStudySessionUseCase {
         return when (repetitionMode) {
             RepetitionMode.NONE -> listOf(first, second)
             RepetitionMode.FIRST_FIRST_SECOND -> listOf(first, first, second)
-            RepetitionMode.FIRST_SECOND_SECOND -> listOf(first, second, first)
+            RepetitionMode.FIRST_SECOND_FIRST -> listOf(first, second, first)
         }
     }
 }

@@ -235,7 +235,7 @@ class SqliteDeckLocalDataSource(
     private fun RepetitionMode.toStorageValue(): String = when (this) {
         RepetitionMode.NONE -> REPETITION_MODE_NONE
         RepetitionMode.FIRST_FIRST_SECOND -> REPETITION_MODE_FIRST_FIRST_SECOND
-        RepetitionMode.FIRST_SECOND_SECOND -> REPETITION_MODE_FIRST_SECOND_SECOND
+        RepetitionMode.FIRST_SECOND_FIRST -> REPETITION_MODE_FIRST_SECOND_SECOND
     }
 
     private fun parseCardOrder(value: String): CardOrder = when (value) {
@@ -257,7 +257,7 @@ class SqliteDeckLocalDataSource(
         REPETITION_MODE_FIRST_FIRST_SECOND, "FIRST_FIRST_SECOND", "FIRST_SIDE_CONSECUTIVE" ->
             RepetitionMode.FIRST_FIRST_SECOND
         REPETITION_MODE_FIRST_SECOND_SECOND, "FIRST_SECOND_SECOND", "FIRST_SIDE_AFTER_OTHER" ->
-            RepetitionMode.FIRST_SECOND_SECOND
+            RepetitionMode.FIRST_SECOND_FIRST
         else -> RepetitionMode.NONE.also {
             logUnknownSetting("repetition_mode", value, REPETITION_MODE_NONE)
         }
