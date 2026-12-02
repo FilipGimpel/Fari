@@ -23,29 +23,26 @@ internal object KokoroModelFiles {
     private const val MAX_SNAPSHOT_BYTES = 450_000_000L
     private const val PROGRESS_STEP_BYTES = 1_000_000L
 
-    private val requiredMinimumBytes = mapOf(
-        "model.onnx" to 300_000_000L,
-        "voices.bin" to 28_000_000L,
-        "tokens.txt" to 500L,
-        "lexicon-us-en.txt" to 5_000_000L,
-        "lexicon-gb-en.txt" to 5_000_000L,
-        "lexicon-zh.txt" to 2_000_000L,
-        "phone-zh.fst" to 50_000L,
-        "date-zh.fst" to 50_000L,
-        "number-zh.fst" to 50_000L,
-        "LICENSE" to 10_000L,
-        "espeak-ng-data/phontab" to 1_000L,
-        "espeak-ng-data/phondata" to 1_000_000L,
-        "espeak-ng-data/phonindex" to 1_000L,
-        "espeak-ng-data/intonations" to 1_000L,
-        "dict/hmm_model.utf8" to 100_000L,
-        "dict/idf.utf8" to 5_000_000L,
-        "dict/jieba.dict.utf8" to 4_000_000L,
-        "dict/stop_words.utf8" to 5_000L,
-        "dict/user.dict.utf8" to 500_000L,
-    )
-
-    private val requiredSnapshotPaths = requiredMinimumBytes.keys + listOf(
+    private val requiredSnapshotPaths = setOf(
+        "model.onnx",
+        "voices.bin",
+        "tokens.txt",
+        "lexicon-us-en.txt",
+        "lexicon-gb-en.txt",
+        "lexicon-zh.txt",
+        "phone-zh.fst",
+        "date-zh.fst",
+        "number-zh.fst",
+        "LICENSE",
+        "espeak-ng-data/phontab",
+        "espeak-ng-data/phondata",
+        "espeak-ng-data/phonindex",
+        "espeak-ng-data/intonations",
+        "dict/hmm_model.utf8",
+        "dict/idf.utf8",
+        "dict/jieba.dict.utf8",
+        "dict/stop_words.utf8",
+        "dict/user.dict.utf8",
         "dict/README.md",
         "dict/generate_user_dict.py",
     )
@@ -211,18 +208,13 @@ internal object KokoroModelFiles {
 
         val totalBytes = files.sumOf(SnapshotFile::size)
         check(totalBytes in 1L..MAX_SNAPSHOT_BYTES) { "The Kokoro model snapshot is larger than expected." }
-        requiredMinimumBytes.forEach { (path, minimumBytes) ->
-            val file = files.first { it.path == path }
-            check(file.size >= minimumBytes) { "The Kokoro snapshot contains an incomplete $path." }
-        }
         return totalBytes
     }
 
     private fun validateRequiredAssets(directory: File) {
-        requiredMinimumBytes.forEach { (path, minimumBytes) ->
-            val file = safeFile(directory, path)
-            check(file.isFile && file.length() >= minimumBytes) {
-                "The Kokoro snapshot is missing or has an incomplete $path."
+        requiredSnapshotPaths.forEach { path ->
+            check(safeFile(directory, path).isFile) {
+                "The Kokoro snapshot is missing the required $path."
             }
         }
         check(File(directory, "dict/pos_dict").isDirectory) { "The Kokoro dictionary files are incomplete." }
