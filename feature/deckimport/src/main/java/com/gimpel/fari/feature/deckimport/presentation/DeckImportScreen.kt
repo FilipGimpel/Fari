@@ -165,7 +165,7 @@ fun DeckImportScreen(
                 Text("${state.enabledDeckCount} of ${state.decks.size} enabled", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
             }
             Text(
-                "Kokoro speech uses eSpeak's multilingual phonemizer for all 31 language choices. Choose a language for each card side.",
+                "Kokoro voices are available in American English, French, Hindi, Italian, Japanese, Brazilian Portuguese, Spanish, and Mandarin Chinese. Choose a language for each card side.",
                 modifier = Modifier.padding(horizontal = FariDimensions.space2),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall,

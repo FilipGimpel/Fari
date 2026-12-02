@@ -3,7 +3,6 @@ package com.gimpel.fari.feature.study.data
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
-import com.gimpel.fari.core.domain.model.SupportedSpeechLanguages
 import com.gimpel.fari.feature.study.domain.SpeechSynthesizer
 import com.k2fsa.sherpa.onnx.GenerationConfig
 import com.k2fsa.sherpa.onnx.OfflineTts
@@ -35,11 +34,9 @@ internal class SherpaKokoroSpeechSynthesizer(
     @Volatile private var tts: OfflineTts? = null
 
     override suspend fun speak(text: String, languageCode: String) {
-        require(languageCode in SupportedSpeechLanguages.codes) {
-            "Kokoro does not have a phonemizer mapping for the language code '$languageCode'."
-        }
-        val espeakVoice = KokoroLanguageCodes.forLanguage(languageCode)
-        val speakerId = KokoroLanguageCodes.speakerId(languageCode)
+        val languageVoice = KokoroLanguageCodes.forLanguage(languageCode)
+        val espeakVoice = languageVoice.espeakLanguageCode
+        val speakerId = languageVoice.speakerId
         if (text.isBlank()) return
         enterSpeak()
         try {
