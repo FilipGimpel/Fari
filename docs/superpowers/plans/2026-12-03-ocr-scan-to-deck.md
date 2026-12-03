@@ -134,7 +134,7 @@
 
 - [x] Run the focused OCR unit tests and the existing relevant feature tests.
 - [x] Run `:app:assembleDebug` and inspect the complete diff and Git status.
-- [ ] Push the feature branch and open a PR targeting `main` with the design, behavior, device requirement, and verification summary.
+- [x] Push the feature branch and open [PR #4](https://github.com/FilipGimpel/Fari/pull/4) targeting `main` with the design, behavior, device requirement, and verification summary.
 
 ## Execution Notes
 
