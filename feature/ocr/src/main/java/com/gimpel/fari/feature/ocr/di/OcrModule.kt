@@ -28,5 +28,5 @@ val ocrModule = module {
     }
     factory { SentenceSegmenter() }
     factory { ImportScannedPagesUseCase(get(), get(), get()) }
-    viewModel { OcrViewModel(get()) }
+    viewModel { OcrViewModel(get(), get()) }
 }

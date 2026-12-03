@@ -3,6 +3,7 @@ package com.gimpel.fari.feature.ocr.presentation
 import android.content.Intent
 import android.content.IntentSender
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.SavedStateHandle
 import com.gimpel.fari.core.domain.model.DeckPlaybackSettings
 import com.gimpel.fari.core.domain.model.DeckSummary
 import com.gimpel.fari.core.domain.model.ImportDeck
@@ -76,6 +77,38 @@ class OcrViewModelTest {
         viewModel.onScreenStarted()
 
         assertNull(viewModel.scannerLaunchRequest.value)
+    }
+
+    @Test
+    fun `restored accepted scanner consumes its result without launching another scan`() = runTest(mainDispatcherRule.dispatcher) {
+        val savedStateHandle = SavedStateHandle(mapOf(SCANNER_IN_FLIGHT_KEY to true))
+        val repository = RecordingDeckRepository()
+        val viewModel = viewModel(repository, savedStateHandle) { "A sentence." }
+
+        viewModel.onScreenStarted()
+        assertNull(viewModel.scannerLaunchRequest.value)
+
+        viewModel.onPagesCaptured(listOf("restored-page"))
+        assertTrue(savedStateHandle.get<Boolean>(IMPORT_IN_PROGRESS_KEY) == true)
+        advanceUntilIdle()
+
+        assertNull(viewModel.scannerLaunchRequest.value)
+        assertEquals("Scanned sentences", repository.saved.single().name)
+        assertEquals(false, savedStateHandle.get<Boolean>(SCANNER_IN_FLIGHT_KEY))
+    }
+
+    @Test
+    fun `restored interrupted recognition offers retry without launching scanner`() = runTest(mainDispatcherRule.dispatcher) {
+        val viewModel = viewModel(
+            RecordingDeckRepository(),
+            SavedStateHandle(mapOf(IMPORT_IN_PROGRESS_KEY to true)),
+        ) { "A sentence." }
+
+        viewModel.onScreenStarted()
+
+        assertNull(viewModel.scannerLaunchRequest.value)
+        assertFalse(viewModel.uiState.value.isProcessing)
+        assertTrue(viewModel.uiState.value.errorMessage.orEmpty().contains("interrupted"))
     }
 
     @Test
@@ -218,6 +251,7 @@ class OcrViewModelTest {
 
     private fun viewModel(
         repository: RecordingDeckRepository,
+        savedStateHandle: SavedStateHandle = SavedStateHandle(),
         recognize: suspend (List<String>) -> String,
     ) = OcrViewModel(
         ImportScannedPagesUseCase(
@@ -225,6 +259,7 @@ class OcrViewModelTest {
             repository = repository,
             segmenter = SentenceSegmenter(),
         ),
+        savedStateHandle,
     )
 
     private class RecordingDeckRepository : DeckRepository {
