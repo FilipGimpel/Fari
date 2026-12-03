@@ -14,6 +14,9 @@ android {
 
 dependencies {
     implementation(project(":core:domain"))
+    implementation(libs.mlkit.text.recognition)
+    implementation(libs.mlkit.document.scanner)
+    implementation(libs.kotlinx.coroutines.play.services)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
