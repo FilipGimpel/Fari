@@ -1,5 +1,8 @@
 package com.gimpel.fari.feature.ocr.presentation
 
+import android.content.Intent
+import android.content.IntentSender
+import androidx.activity.result.contract.ActivityResultContracts
 import com.gimpel.fari.core.domain.model.DeckPlaybackSettings
 import com.gimpel.fari.core.domain.model.DeckSummary
 import com.gimpel.fari.core.domain.model.ImportDeck
@@ -20,6 +23,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -35,7 +39,23 @@ class OcrViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     @Test
-    fun `screen entry launches the scanner once`() = runTest(mainDispatcherRule.dispatcher) {
+    fun `activity result send intent exception is preserved`() {
+        val failure = IntentSender.SendIntentException("The scanner could not start.")
+        val resultData = Intent().putExtra(
+            ActivityResultContracts.StartIntentSenderForResult.EXTRA_SEND_INTENT_EXCEPTION,
+            failure,
+        )
+
+        assertSame(failure, readSendIntentException(resultData))
+    }
+
+    @Test
+    fun `activity result without send intent exception remains cancellation`() {
+        assertNull(readSendIntentException(Intent()))
+    }
+
+    @Test
+    fun `pending scanner launch is re-emitted when route starts again`() = runTest(mainDispatcherRule.dispatcher) {
         val viewModel = viewModel(RecordingDeckRepository()) { "A sentence." }
 
         viewModel.onScreenStarted()
@@ -44,6 +64,36 @@ class OcrViewModelTest {
 
         viewModel.onScreenStarted()
         advanceUntilIdle()
+        assertEquals(OcrEffect.LaunchScanner, withTimeoutOrNull(1L) { viewModel.effects.first() })
+    }
+
+    @Test
+    fun `accepted scanner launch is not repeated when route starts again`() = runTest(mainDispatcherRule.dispatcher) {
+        val viewModel = viewModel(RecordingDeckRepository()) { "A sentence." }
+
+        viewModel.onScreenStarted()
+        advanceUntilIdle()
+        assertEquals(OcrEffect.LaunchScanner, viewModel.effects.first())
+
+        viewModel.onScannerLaunchAccepted()
+        viewModel.onScreenStarted()
+        advanceUntilIdle()
+
+        assertNull(withTimeoutOrNull(1L) { viewModel.effects.first() })
+    }
+
+    @Test
+    fun `scanner launch failure clears pending request and remains retryable`() = runTest(mainDispatcherRule.dispatcher) {
+        val viewModel = viewModel(RecordingDeckRepository()) { "A sentence." }
+        viewModel.onScreenStarted()
+        advanceUntilIdle()
+        assertEquals(OcrEffect.LaunchScanner, viewModel.effects.first())
+
+        viewModel.onScannerFailed(IllegalStateException("The scanner could not start."))
+        viewModel.onScreenStarted()
+        advanceUntilIdle()
+
+        assertEquals("The scanner could not start.", viewModel.uiState.value.errorMessage)
         assertNull(withTimeoutOrNull(1L) { viewModel.effects.first() })
     }
 

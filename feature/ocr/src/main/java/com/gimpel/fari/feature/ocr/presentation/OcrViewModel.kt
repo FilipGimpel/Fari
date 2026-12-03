@@ -32,22 +32,33 @@ class OcrViewModel(
     private val effectChannel = Channel<OcrEffect>(Channel.BUFFERED)
     val effects = effectChannel.receiveAsFlow()
     private var hasStartedScanner = false
+    private var scannerLaunchPending = false
 
     fun onScreenStarted() {
-        if (hasStartedScanner) return
-        hasStartedScanner = true
-        emitEffect(OcrEffect.LaunchScanner)
+        if (!hasStartedScanner) {
+            hasStartedScanner = true
+            requestScannerLaunch()
+        } else if (scannerLaunchPending) {
+            emitEffect(OcrEffect.LaunchScanner)
+        }
+    }
+
+    fun onScannerLaunchAccepted() {
+        scannerLaunchPending = false
     }
 
     fun onScannerCancelled() {
+        scannerLaunchPending = false
         emitEffect(OcrEffect.NavigateBack)
     }
 
     fun onScannerFailed(error: Throwable) {
+        scannerLaunchPending = false
         mutableUiState.value = OcrUiState(errorMessage = error.toUserMessage())
     }
 
     fun onPagesCaptured(imageLocations: List<String>) {
+        scannerLaunchPending = false
         mutableUiState.value = OcrUiState(isProcessing = true)
         viewModelScope.launch {
             try {
@@ -73,11 +84,17 @@ class OcrViewModel(
     fun onRetry() {
         hasStartedScanner = true
         mutableUiState.value = OcrUiState()
-        emitEffect(OcrEffect.LaunchScanner)
+        requestScannerLaunch()
     }
 
     fun onBack() {
+        scannerLaunchPending = false
         emitEffect(OcrEffect.NavigateBack)
+    }
+
+    private fun requestScannerLaunch() {
+        scannerLaunchPending = true
+        emitEffect(OcrEffect.LaunchScanner)
     }
 
     private fun emitEffect(effect: OcrEffect) {

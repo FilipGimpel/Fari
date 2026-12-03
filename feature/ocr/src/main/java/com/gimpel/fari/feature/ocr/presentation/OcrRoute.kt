@@ -3,6 +3,8 @@ package com.gimpel.fari.feature.ocr.presentation
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
+import android.content.IntentSender
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
@@ -28,7 +30,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,7 +39,7 @@ import com.gimpel.fari.core.designsystem.FariDimensions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanner
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.tasks.await
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -49,12 +50,14 @@ fun OcrRoute(onNavigateBack: () -> Unit) {
     val scanner: GmsDocumentScanner = koinInject()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val coroutineScope = rememberCoroutineScope()
 
     val scannerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult(),
     ) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
+        val launchFailure = readSendIntentException(result.data)
+        if (launchFailure != null) {
+            viewModel.onScannerFailed(launchFailure)
+        } else if (result.resultCode == Activity.RESULT_OK) {
             val imageLocations = GmsDocumentScanningResult
                 .fromActivityResultIntent(result.data)
                 ?.pages
@@ -71,20 +74,19 @@ fun OcrRoute(onNavigateBack: () -> Unit) {
         }
     }
 
-    val launchScanner: () -> Unit = {
+    val launchScanner: suspend () -> Unit = {
         val activity = context.findActivity()
         if (activity == null) {
             viewModel.onScannerFailed(IllegalStateException("The document scanner is unavailable right now."))
         } else {
-            coroutineScope.launch {
-                try {
-                    val intentSender = scanner.getStartScanIntent(activity).await()
-                    scannerLauncher.launch(IntentSenderRequest.Builder(intentSender).build())
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (error: Exception) {
-                    viewModel.onScannerFailed(error)
-                }
+            try {
+                val intentSender = scanner.getStartScanIntent(activity).await()
+                scannerLauncher.launch(IntentSenderRequest.Builder(intentSender).build())
+                viewModel.onScannerLaunchAccepted()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                viewModel.onScannerFailed(error)
             }
         }
     }
@@ -92,15 +94,13 @@ fun OcrRoute(onNavigateBack: () -> Unit) {
     val currentNavigateBack by rememberUpdatedState(onNavigateBack)
 
     LaunchedEffect(viewModel) {
-        viewModel.effects.collect { effect ->
+        viewModel.onScreenStarted()
+        viewModel.effects.collectLatest { effect ->
             when (effect) {
                 OcrEffect.LaunchScanner -> currentLaunchScanner()
                 OcrEffect.NavigateBack -> currentNavigateBack()
             }
         }
-    }
-    LaunchedEffect(viewModel) {
-        viewModel.onScreenStarted()
     }
 
     BackHandler(onBack = viewModel::onBack)
@@ -154,4 +154,12 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null
+}
+
+internal fun readSendIntentException(intent: Intent?): IntentSender.SendIntentException? {
+    if (intent == null) return null
+    @Suppress("DEPRECATION")
+    return intent.getSerializableExtra(
+        ActivityResultContracts.StartIntentSenderForResult.EXTRA_SEND_INTENT_EXCEPTION,
+    ) as? IntentSender.SendIntentException
 }
