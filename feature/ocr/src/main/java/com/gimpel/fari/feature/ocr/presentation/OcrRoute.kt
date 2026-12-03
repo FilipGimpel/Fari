@@ -97,7 +97,10 @@ fun OcrRoute(onNavigateBack: () -> Unit) {
         viewModel.onScreenStarted()
         viewModel.effects.collectLatest { effect ->
             when (effect) {
-                OcrEffect.LaunchScanner -> currentLaunchScanner()
+                OcrEffect.LaunchScanner -> {
+                    viewModel.onScannerLaunchEffectConsumed()
+                    currentLaunchScanner()
+                }
                 OcrEffect.NavigateBack -> currentNavigateBack()
             }
         }

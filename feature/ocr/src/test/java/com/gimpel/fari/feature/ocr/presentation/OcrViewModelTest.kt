@@ -62,9 +62,34 @@ class OcrViewModelTest {
         advanceUntilIdle()
         assertEquals(OcrEffect.LaunchScanner, viewModel.effects.first())
 
+        viewModel.onScannerLaunchEffectConsumed()
         viewModel.onScreenStarted()
         advanceUntilIdle()
         assertEquals(OcrEffect.LaunchScanner, withTimeoutOrNull(1L) { viewModel.effects.first() })
+    }
+
+    @Test
+    fun `recreation before launch effect is consumed does not queue a duplicate`() = runTest(mainDispatcherRule.dispatcher) {
+        val viewModel = viewModel(RecordingDeckRepository()) { "A sentence." }
+
+        viewModel.onScreenStarted()
+        viewModel.onScreenStarted()
+        advanceUntilIdle()
+
+        assertEquals(OcrEffect.LaunchScanner, viewModel.effects.first())
+        assertNull(withTimeoutOrNull(1L) { viewModel.effects.first() })
+    }
+
+    @Test
+    fun `retry while scanner launch is queued does not enqueue a duplicate`() = runTest(mainDispatcherRule.dispatcher) {
+        val viewModel = viewModel(RecordingDeckRepository()) { "A sentence." }
+
+        viewModel.onRetry()
+        viewModel.onRetry()
+        advanceUntilIdle()
+
+        assertEquals(OcrEffect.LaunchScanner, viewModel.effects.first())
+        assertNull(withTimeoutOrNull(1L) { viewModel.effects.first() })
     }
 
     @Test

@@ -33,32 +33,37 @@ class OcrViewModel(
     val effects = effectChannel.receiveAsFlow()
     private var hasStartedScanner = false
     private var scannerLaunchPending = false
+    private var scannerLaunchEffectQueued = false
 
     fun onScreenStarted() {
         if (!hasStartedScanner) {
             hasStartedScanner = true
             requestScannerLaunch()
-        } else if (scannerLaunchPending) {
-            emitEffect(OcrEffect.LaunchScanner)
+        } else if (scannerLaunchPending && !scannerLaunchEffectQueued) {
+            enqueueScannerLaunchEffect()
         }
     }
 
+    fun onScannerLaunchEffectConsumed() {
+        scannerLaunchEffectQueued = false
+    }
+
     fun onScannerLaunchAccepted() {
-        scannerLaunchPending = false
+        clearScannerLaunchRequest()
     }
 
     fun onScannerCancelled() {
-        scannerLaunchPending = false
+        clearScannerLaunchRequest()
         emitEffect(OcrEffect.NavigateBack)
     }
 
     fun onScannerFailed(error: Throwable) {
-        scannerLaunchPending = false
+        clearScannerLaunchRequest()
         mutableUiState.value = OcrUiState(errorMessage = error.toUserMessage())
     }
 
     fun onPagesCaptured(imageLocations: List<String>) {
-        scannerLaunchPending = false
+        clearScannerLaunchRequest()
         mutableUiState.value = OcrUiState(isProcessing = true)
         viewModelScope.launch {
             try {
@@ -88,13 +93,24 @@ class OcrViewModel(
     }
 
     fun onBack() {
-        scannerLaunchPending = false
+        clearScannerLaunchRequest()
         emitEffect(OcrEffect.NavigateBack)
     }
 
     private fun requestScannerLaunch() {
         scannerLaunchPending = true
+        enqueueScannerLaunchEffect()
+    }
+
+    private fun enqueueScannerLaunchEffect() {
+        if (scannerLaunchEffectQueued) return
+        scannerLaunchEffectQueued = true
         emitEffect(OcrEffect.LaunchScanner)
+    }
+
+    private fun clearScannerLaunchRequest() {
+        scannerLaunchPending = false
+        scannerLaunchEffectQueued = false
     }
 
     private fun emitEffect(effect: OcrEffect) {
