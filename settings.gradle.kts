@@ -32,5 +32,6 @@ include(
     ":core:testing",
     ":feature:deckimport",
     ":feature:library",
+    ":feature:ocr",
     ":feature:study",
 )
