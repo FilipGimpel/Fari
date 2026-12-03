@@ -121,7 +121,7 @@ class DeckRepositoryImplTest {
     }
 
     @Test
-    fun `retry after cancellation following commit keeps the first deck`() = runTest {
+    fun `publishes committed deck to library before retry after cancellation`() = runTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val databaseName = "test-${UUID.randomUUID()}.db"
         val sqlite = SqliteDeckLocalDataSource(context, databaseName)
@@ -148,6 +148,7 @@ class DeckRepositoryImplTest {
             afterCommit = { firstSave.cancel() }
             val failure = runCatching { firstSave.await() }.exceptionOrNull()
             assertTrue(failure is CancellationException)
+            assertEquals(listOf("Scanned sentences"), repository.observeLibrary().first().map { it.name })
 
             afterCommit = {}
             assertEquals("Scanned sentences (2)", repository.saveNewDeck(secondDeck))

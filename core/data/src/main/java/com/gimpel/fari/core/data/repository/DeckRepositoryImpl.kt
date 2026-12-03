@@ -13,6 +13,7 @@ import com.gimpel.fari.core.domain.model.StudyCard
 import com.gimpel.fari.core.domain.model.StudyDeck
 import com.gimpel.fari.core.domain.repository.DeckRepository
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emitAll
@@ -38,12 +39,12 @@ class DeckRepositoryImpl(
         library.value = loadLibrary()
     }
 
-    override suspend fun saveNewDeck(deck: ImportDeck): String {
-        val name = withContext(ioDispatcher) {
-            localDataSource.saveNewDeck(deck.toLocalDeck())
-        }
-        library.value = loadLibrary()
-        return name
+    override suspend fun saveNewDeck(deck: ImportDeck): String = withContext(ioDispatcher) {
+        val name = localDataSource.saveNewDeck(deck.toLocalDeck())
+        // Publish the committed deck before cancellation can end the save call.
+        library.value = readLibrary()
+        ensureActive()
+        name
     }
 
     private fun ImportDeck.toLocalDeck() = LocalDeck(
@@ -99,18 +100,18 @@ class DeckRepositoryImpl(
         .replace(WHITESPACE, " ")
         .trim()
 
-    private suspend fun loadLibrary(): List<DeckSummary> = withContext(ioDispatcher) {
-        localDataSource.getDeckSummaries().map { local ->
-            DeckSummary(
-                name = local.name,
-                cardCount = local.cardCount,
-                id = local.id,
-                frontLanguageCode = local.frontLanguageCode,
-                backLanguageCode = local.backLanguageCode,
-                settings = local.settings.toDomain(),
-                tagCounts = local.tagCounts,
-            )
-        }
+    private suspend fun loadLibrary(): List<DeckSummary> = withContext(ioDispatcher) { readLibrary() }
+
+    private fun readLibrary(): List<DeckSummary> = localDataSource.getDeckSummaries().map { local ->
+        DeckSummary(
+            name = local.name,
+            cardCount = local.cardCount,
+            id = local.id,
+            frontLanguageCode = local.frontLanguageCode,
+            backLanguageCode = local.backLanguageCode,
+            settings = local.settings.toDomain(),
+            tagCounts = local.tagCounts,
+        )
     }
 
     private fun LocalDeckPlaybackSettings.toDomain() = DeckPlaybackSettings(
