@@ -17,16 +17,21 @@ import com.gimpel.fari.feature.study.presentation.StudyRoute
 import kotlinx.serialization.Serializable
 
 @Serializable
-private data object LibraryKey : NavKey
+internal data object LibraryKey : NavKey
 
 @Serializable
-private data object ImportKey : NavKey
+internal data object ImportKey : NavKey
 
 @Serializable
 private data class StudyKey(val deckId: Long) : NavKey
 
 @Serializable
-private data object OcrKey : NavKey
+internal data object OcrKey : NavKey
+
+internal fun shouldPushOcrRoute(backStack: List<NavKey>): Boolean = backStack.lastOrNull() == LibraryKey
+
+internal fun shouldPopOcrRoute(backStack: List<NavKey>): Boolean =
+    backStack.size > 1 && backStack.lastOrNull() == OcrKey
 
 @Composable
 fun AppNavigation() {
@@ -47,7 +52,9 @@ fun AppNavigation() {
                         onImport = { backStack.add(ImportKey) },
                         onDeckClick = { deckId -> backStack.add(StudyKey(deckId)) },
                         scannerAvailable = scannerAvailable,
-                        onScan = { backStack.add(OcrKey) },
+                        onScan = {
+                            if (shouldPushOcrRoute(backStack)) backStack.add(OcrKey)
+                        },
                     )
                 }
                 ImportKey -> NavEntry(key) {
@@ -60,7 +67,11 @@ fun AppNavigation() {
                     )
                 }
                 OcrKey -> NavEntry(key) {
-                    OcrRoute(onNavigateBack = { if (backStack.size > 1) backStack.removeLastOrNull() })
+                    OcrRoute(
+                        onNavigateBack = {
+                            if (shouldPopOcrRoute(backStack)) backStack.removeLastOrNull()
+                        },
+                    )
                 }
                 else -> error("Unknown navigation key: $key")
             }

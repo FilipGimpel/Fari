@@ -140,7 +140,10 @@ private fun ImportedLibraryScreen(
         contentWindowInsets = WindowInsets(0),
         floatingActionButton = {
             if (scannerAvailable) {
-                FloatingActionButton(onClick = onScan) {
+                FloatingActionButton(
+                    onClick = onScan,
+                    modifier = Modifier.navigationBarsPadding(),
+                ) {
                     Icon(Icons.Outlined.PhotoCamera, contentDescription = "Scan a page")
                 }
             }

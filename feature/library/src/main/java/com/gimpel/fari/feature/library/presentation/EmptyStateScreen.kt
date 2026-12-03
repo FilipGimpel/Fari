@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -70,7 +71,10 @@ fun EmptyStateScreen(
         contentWindowInsets = WindowInsets(0),
         floatingActionButton = {
             if (scannerAvailable) {
-                FloatingActionButton(onClick = onScan) {
+                FloatingActionButton(
+                    onClick = onScan,
+                    modifier = Modifier.navigationBarsPadding(),
+                ) {
                     Icon(Icons.Outlined.PhotoCamera, contentDescription = "Scan a page")
                 }
             }
