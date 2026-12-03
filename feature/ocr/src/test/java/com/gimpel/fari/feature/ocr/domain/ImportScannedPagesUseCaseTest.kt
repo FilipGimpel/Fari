@@ -5,10 +5,8 @@ import com.gimpel.fari.core.domain.model.DeckSummary
 import com.gimpel.fari.core.domain.model.ImportDeck
 import com.gimpel.fari.core.domain.model.ImportNote
 import com.gimpel.fari.core.domain.repository.DeckRepository
-import kotlinx.coroutines.async
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Test
@@ -33,8 +31,8 @@ class ImportScannedPagesUseCaseTest {
             ImportDeck(
                 name = "Scanned sentences",
                 notes = listOf(
-                    ImportNote(listOf("First page."), emptySet(), null, null),
-                    ImportNote(listOf("Second page!"), emptySet(), null, null),
+                    ImportNote(listOf("First page."), emptySet(), null, null, isPlainText = true),
+                    ImportNote(listOf("Second page!"), emptySet(), null, null, isPlainText = true),
                 ),
             ),
             repository.saved.single(),
@@ -51,18 +49,12 @@ class ImportScannedPagesUseCaseTest {
     }
 
     @Test
-    fun `uses the first available number when scanned deck names collide`() = runTest {
-        val repository = RecordingDeckRepository(
-            listOf(
-                DeckSummary("Scanned sentences", 1),
-                DeckSummary("Scanned sentences (2)", 1),
-                DeckSummary("Scanned sentences (4)", 1),
-            ),
-        )
+    fun `reports the unique name assigned during the save`() = runTest {
+        val repository = RecordingDeckRepository(savedDeckName = "Scanned sentences (3)")
         val useCase = ImportScannedPagesUseCase({ "A new sentence." }, repository, SentenceSegmenter())
 
         assertEquals(ScannedTextImportResult.Imported("Scanned sentences (3)", 1), useCase(listOf("page")))
-        assertEquals("Scanned sentences (3)", repository.saved.single().name)
+        assertEquals("Scanned sentences", repository.saved.single().name)
     }
 
     @Test
@@ -77,33 +69,19 @@ class ImportScannedPagesUseCaseTest {
         assertEquals(0, repository.saveCalls)
     }
 
-    @Test
-    fun `concurrent scans save under different names`() = runTest {
-        val repository = RecordingDeckRepository()
-        val firstImport = ImportScannedPagesUseCase({ "First scan." }, repository, SentenceSegmenter())
-        val secondImport = ImportScannedPagesUseCase({ "Second scan." }, repository, SentenceSegmenter())
-
-        val first = async { firstImport(listOf("first-page")) }
-        val second = async { secondImport(listOf("second-page")) }
-
-        assertEquals(ScannedTextImportResult.Imported("Scanned sentences", 1), first.await())
-        assertEquals(ScannedTextImportResult.Imported("Scanned sentences (2)", 1), second.await())
-        assertEquals(listOf("Scanned sentences", "Scanned sentences (2)"), repository.saved.map(ImportDeck::name))
-    }
-
-    private class RecordingDeckRepository(existingDecks: List<DeckSummary> = emptyList()) : DeckRepository {
-        private val library = MutableStateFlow(existingDecks)
+    private class RecordingDeckRepository(private val savedDeckName: String? = null) : DeckRepository {
         val saved = mutableListOf<ImportDeck>()
-        var saveCalls = 0
-            private set
+        val saveCalls: Int get() = saved.size
 
-        override fun observeLibrary() = library
+        override fun observeLibrary(): Flow<List<DeckSummary>> = error("Unexpected library lookup")
 
         override suspend fun saveImportedDecks(decks: List<ImportDeck>) {
-            saveCalls++
-            yield()
-            saved += decks
-            library.value += decks.map { DeckSummary(it.name, it.notes.size) }
+            error("Unexpected deck replacement")
+        }
+
+        override suspend fun saveNewDeck(deck: ImportDeck): String {
+            saved += deck
+            return savedDeckName ?: deck.name
         }
 
         override suspend fun getStudyDeck(deckId: Long) = error("Unexpected study deck lookup")

@@ -3,9 +3,6 @@ package com.gimpel.fari.feature.ocr.domain
 import com.gimpel.fari.core.domain.model.ImportDeck
 import com.gimpel.fari.core.domain.model.ImportNote
 import com.gimpel.fari.core.domain.repository.DeckRepository
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 sealed interface ScannedTextImportResult {
     data object NoSentences : ScannedTextImportResult
@@ -23,31 +20,19 @@ class ImportScannedPagesUseCase(
         if (sentences.isEmpty()) return ScannedTextImportResult.NoSentences
 
         val notes = sentences.map { sentence ->
-            ImportNote(fields = listOf(sentence), tags = emptySet(), noteType = null, guid = null)
+            ImportNote(
+                fields = listOf(sentence),
+                tags = emptySet(),
+                noteType = null,
+                guid = null,
+                isPlainText = true,
+            )
         }
-
-        return importMutex.withLock {
-            val existingNames = repository.observeLibrary().first().map { it.name }.toSet()
-            val deckName = availableDeckName(existingNames)
-            repository.saveImportedDecks(listOf(ImportDeck(name = deckName, notes = notes)))
-            ScannedTextImportResult.Imported(deckName = deckName, sentenceCount = notes.size)
-        }
-    }
-
-    private fun availableDeckName(existingNames: Set<String>): String {
-        var name = BASE_DECK_NAME
-        var suffix = 2
-        while (name in existingNames) {
-            name = "$BASE_DECK_NAME ($suffix)"
-            suffix++
-        }
-        return name
+        val deckName = repository.saveNewDeck(ImportDeck(name = BASE_DECK_NAME, notes = notes))
+        return ScannedTextImportResult.Imported(deckName = deckName, sentenceCount = notes.size)
     }
 
     private companion object {
         const val BASE_DECK_NAME = "Scanned sentences"
-
-        // The repository replaces same-named decks, so concurrent scans must choose and save in turn.
-        val importMutex = Mutex()
     }
 }

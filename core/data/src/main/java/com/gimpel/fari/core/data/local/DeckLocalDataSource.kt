@@ -9,6 +9,7 @@ data class LocalCard(
     val tags: List<String>,
     val noteType: String?,
     val guid: String?,
+    val isPlainText: Boolean = false,
 )
 
 data class LocalDeck(
@@ -38,7 +39,12 @@ data class LocalDeckPlaybackSettings(
     val repetitionMode: RepetitionMode = RepetitionMode.NONE,
 )
 
-data class LocalStudyCard(val id: Long, val fields: List<String>, val tags: List<String> = emptyList())
+data class LocalStudyCard(
+    val id: Long,
+    val fields: List<String>,
+    val tags: List<String> = emptyList(),
+    val isPlainText: Boolean = false,
+)
 
 data class LocalStudyDeck(
     val id: Long,
@@ -53,5 +59,6 @@ interface DeckLocalDataSource {
     fun getDeckSummaries(): List<LocalDeckSummary>
     fun getStudyDeck(deckId: Long): LocalStudyDeck?
     fun replaceDecks(decks: List<LocalDeck>)
+    fun saveNewDeck(deck: LocalDeck): String
     fun updateDeckPlaybackSettings(deckId: Long, settings: LocalDeckPlaybackSettings)
 }

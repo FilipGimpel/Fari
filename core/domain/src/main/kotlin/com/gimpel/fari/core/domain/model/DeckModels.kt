@@ -5,6 +5,7 @@ data class ImportNote(
     val tags: Set<String>,
     val noteType: String?,
     val guid: String?,
+    val isPlainText: Boolean = false,
 )
 
 data class ImportDeck(

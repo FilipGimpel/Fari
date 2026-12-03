@@ -51,6 +51,8 @@ class ConfirmDeckImportTest {
         var saved: List<ImportDeck> = emptyList()
         override fun observeLibrary(): Flow<List<DeckSummary>> = emptyFlow()
         override suspend fun getStudyDeck(deckId: Long) = null
+        override suspend fun saveNewDeck(deck: ImportDeck): String = error("Unexpected new deck save")
+
         override suspend fun saveImportedDecks(decks: List<ImportDeck>) { saved = decks }
         override suspend fun updateDeckPlaybackSettings(deckId: Long, settings: com.gimpel.fari.core.domain.model.DeckPlaybackSettings) = Unit
     }

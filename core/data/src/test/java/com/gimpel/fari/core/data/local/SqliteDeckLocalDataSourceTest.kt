@@ -93,5 +93,38 @@ class SqliteDeckLocalDataSourceTest {
         }
     }
 
+    @Test
+    fun `new decks use the first available suffix and preserve existing cards`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val databaseName = "test-${UUID.randomUUID()}.db"
+        val dataSource = SqliteDeckLocalDataSource(context, databaseName)
+        try {
+            dataSource.replaceDecks(listOf(LocalDeck("Scanned sentences (3)", listOf(card("Existing scan.")))))
+
+            val firstName = dataSource.saveNewDeck(LocalDeck("Scanned sentences", listOf(card("First scan."))))
+            val secondName = dataSource.saveNewDeck(LocalDeck("Scanned sentences", listOf(card("Second scan."))))
+            val thirdName = dataSource.saveNewDeck(LocalDeck("Scanned sentences", listOf(card("Third scan."))))
+
+            assertEquals("Scanned sentences", firstName)
+            assertEquals("Scanned sentences (2)", secondName)
+            assertEquals("Scanned sentences (4)", thirdName)
+            val savedSentences = dataSource.getDeckSummaries().associate { summary ->
+                summary.name to checkNotNull(dataSource.getStudyDeck(summary.id)).cards.single().fields.first()
+            }
+            assertEquals(
+                mapOf(
+                    "Scanned sentences" to "First scan.",
+                    "Scanned sentences (2)" to "Second scan.",
+                    "Scanned sentences (3)" to "Existing scan.",
+                    "Scanned sentences (4)" to "Third scan.",
+                ),
+                savedSentences,
+            )
+        } finally {
+            dataSource.close()
+            context.deleteDatabase(databaseName)
+        }
+    }
+
     private fun card(value: String) = LocalCard(listOf(value, "translation"), listOf("basic"), "Basic", value)
 }

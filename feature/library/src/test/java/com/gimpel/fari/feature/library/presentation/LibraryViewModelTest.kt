@@ -110,6 +110,8 @@ class LibraryViewModelTest {
         var savedSettings: DeckPlaybackSettings? = null
         override fun observeLibrary(): Flow<List<DeckSummary>> = library
         override suspend fun getStudyDeck(deckId: Long) = null
+        override suspend fun saveNewDeck(deck: ImportDeck): String = error("Unexpected new deck save")
+
         override suspend fun saveImportedDecks(decks: List<ImportDeck>) = Unit
         override suspend fun updateDeckPlaybackSettings(deckId: Long, settings: DeckPlaybackSettings) {
             savedDeckId = deckId
@@ -126,6 +128,8 @@ class LibraryViewModelTest {
         val allowFirstWrite = CompletableDeferred<Unit>()
         override fun observeLibrary(): Flow<List<DeckSummary>> = library
         override suspend fun getStudyDeck(deckId: Long) = null
+        override suspend fun saveNewDeck(deck: ImportDeck): String = error("Unexpected new deck save")
+
         override suspend fun saveImportedDecks(decks: List<ImportDeck>) = Unit
         override suspend fun updateDeckPlaybackSettings(deckId: Long, settings: DeckPlaybackSettings) {
             startedSettings += settings

@@ -256,6 +256,8 @@ class StudyViewModelTest {
     private class FakeDeckRepository(private val deck: StudyDeck) : DeckRepository {
         override fun observeLibrary() = MutableStateFlow(emptyList<com.gimpel.fari.core.domain.model.DeckSummary>())
         override suspend fun getStudyDeck(deckId: Long) = deck.takeIf { it.id == deckId }
+        override suspend fun saveNewDeck(deck: ImportDeck): String = error("Unexpected new deck save")
+
         override suspend fun saveImportedDecks(decks: List<ImportDeck>) = Unit
         override suspend fun updateDeckPlaybackSettings(deckId: Long, settings: DeckPlaybackSettings) = Unit
     }
