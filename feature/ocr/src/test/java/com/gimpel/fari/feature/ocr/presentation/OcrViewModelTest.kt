@@ -79,6 +79,30 @@ class OcrViewModelTest {
     }
 
     @Test
+    fun `back makes the cleared scanner request stale`() = runTest(mainDispatcherRule.dispatcher) {
+        val viewModel = viewModel(RecordingDeckRepository()) { "A sentence." }
+        viewModel.onScreenStarted()
+        val requestId = requireNotNull(viewModel.scannerLaunchRequest.value).id
+
+        viewModel.onBack()
+
+        assertFalse(viewModel.isScannerLaunchPending(requestId))
+    }
+
+    @Test
+    fun `retry after accepted scanner launch does not create a stale request`() = runTest(mainDispatcherRule.dispatcher) {
+        val viewModel = viewModel(RecordingDeckRepository()) { "A sentence." }
+
+        viewModel.onScreenStarted()
+        val requestId = requireNotNull(viewModel.scannerLaunchRequest.value).id
+        viewModel.onScannerLaunchAccepted(requestId)
+
+        viewModel.onRetry()
+
+        assertNull(viewModel.scannerLaunchRequest.value)
+    }
+
+    @Test
     fun `scanner launch failure clears request and retry creates a new request`() = runTest(mainDispatcherRule.dispatcher) {
         val viewModel = viewModel(RecordingDeckRepository()) { "A sentence." }
 
@@ -100,6 +124,9 @@ class OcrViewModelTest {
     @Test
     fun `retry while scanner request is pending does not change its id`() = runTest(mainDispatcherRule.dispatcher) {
         val viewModel = viewModel(RecordingDeckRepository()) { "A sentence." }
+        viewModel.onScreenStarted()
+        val failedRequestId = requireNotNull(viewModel.scannerLaunchRequest.value).id
+        viewModel.onScannerLaunchFailed(failedRequestId, IllegalStateException("The scanner could not start."))
 
         viewModel.onRetry()
         val pendingRequest = requireNotNull(viewModel.scannerLaunchRequest.value)

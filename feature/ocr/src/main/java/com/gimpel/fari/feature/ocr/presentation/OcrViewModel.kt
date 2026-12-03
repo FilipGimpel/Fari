@@ -49,6 +49,9 @@ class OcrViewModel(
         clearScannerLaunchRequest(requestId)
     }
 
+    fun isScannerLaunchPending(requestId: Long): Boolean =
+        mutableScannerLaunchRequest.value?.id == requestId
+
     fun onScannerCancelled() {
         mutableScannerLaunchRequest.value = null
         emitEffect(OcrEffect.NavigateBack)
@@ -89,6 +92,7 @@ class OcrViewModel(
     }
 
     fun onRetry() {
+        if (mutableUiState.value.errorMessage == null || mutableScannerLaunchRequest.value != null) return
         hasStartedScanner = true
         mutableUiState.value = OcrUiState()
         requestScannerLaunch()

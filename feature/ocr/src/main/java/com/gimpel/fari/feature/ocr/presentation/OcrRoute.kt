@@ -84,8 +84,10 @@ fun OcrRoute(onNavigateBack: () -> Unit) {
         } else {
             try {
                 val intentSender = scanner.getStartScanIntent(activity).await()
-                scannerLauncher.launch(IntentSenderRequest.Builder(intentSender).build())
-                viewModel.onScannerLaunchAccepted(requestId)
+                if (viewModel.isScannerLaunchPending(requestId)) {
+                    scannerLauncher.launch(IntentSenderRequest.Builder(intentSender).build())
+                    viewModel.onScannerLaunchAccepted(requestId)
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
