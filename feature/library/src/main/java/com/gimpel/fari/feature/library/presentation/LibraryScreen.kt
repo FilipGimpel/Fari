@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -80,14 +82,14 @@ fun LibraryScreen(
 
 @Composable
 private fun LoadingLibrary() {
-    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+    Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         CircularProgressIndicator()
     }
 }
 
 @Composable
 private fun LibraryError(message: String, onRetry: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(FariDimensions.space24), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(FariDimensions.space24), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         Text("Library problem", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleLarge)
         Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = FariDimensions.space12))
         Button(onClick = onRetry, shape = CircleShape) {
@@ -115,7 +117,7 @@ private fun ImportedLibraryScreen(
         },
     ) { padding ->
         Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(FariDimensions.space20),
+            Modifier.fillMaxSize().padding(padding).navigationBarsPadding().verticalScroll(rememberScrollState()).padding(FariDimensions.space20),
             verticalArrangement = Arrangement.spacedBy(FariDimensions.space12),
         ) {
             Text("Your library", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.headlineLarge)

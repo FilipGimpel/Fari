@@ -2,16 +2,17 @@ package com.gimpel.fari.feature.study.presentation
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -40,13 +41,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gimpel.fari.core.designsystem.FariDimensions
+import com.gimpel.fari.core.designsystem.FariTheme
+import com.gimpel.fari.core.domain.model.StudyCard
 import com.gimpel.fari.core.domain.model.StudyDeck
 import com.gimpel.fari.core.domain.model.SupportedSpeechLanguages
+import com.gimpel.fari.feature.study.domain.StudySession
+import com.gimpel.fari.feature.study.domain.StudySide
+import com.gimpel.fari.feature.study.domain.StudyStep
 import com.gimpel.fari.feature.study.domain.TtsModelStatus
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -81,7 +88,7 @@ fun StudyScreen(
 ) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        contentWindowInsets = WindowInsets(0),
+        contentWindowInsets = WindowInsets.navigationBars,
         topBar = {
             CenterAlignedTopAppBar(
                 title = {
@@ -260,7 +267,6 @@ private fun StudyCardContent(
                 Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null)
             }
         }
-        Spacer(Modifier.padding(bottom = FariDimensions.space4))
     }
 }
 
@@ -278,3 +284,94 @@ private fun MessageContent(modifier: Modifier, text: String, onBack: () -> Unit)
 
 private fun languageLabel(languageCode: String?): String =
     SupportedSpeechLanguages.nameOf(languageCode) ?: "Language not set"
+
+private val previewStudyDeck = StudyDeck(
+    id = 1,
+    name = "Everyday English",
+    frontLanguageCode = "en",
+    backLanguageCode = "ja",
+    cards = listOf(
+        StudyCard(id = 1, frontText = "Good morning.", backText = "おはようございます。"),
+        StudyCard(id = 2, frontText = "Where is the station?", backText = "駅はどこですか？"),
+    ),
+)
+
+private val previewStudySession = StudySession(
+    cards = previewStudyDeck.cards,
+    steps = listOf(
+        StudyStep(cardIndex = 0, side = StudySide.FRONT),
+        StudyStep(cardIndex = 0, side = StudySide.BACK),
+        StudyStep(cardIndex = 1, side = StudySide.FRONT),
+        StudyStep(cardIndex = 1, side = StudySide.BACK),
+    ),
+)
+
+private fun previewStudyState(
+    currentStepIndex: Int = 0,
+    modelStatus: TtsModelStatus = TtsModelStatus.Ready,
+) = StudyUiState(
+    isLoading = false,
+    deck = previewStudyDeck,
+    session = previewStudySession,
+    currentStepIndex = currentStepIndex,
+    modelStatus = modelStatus,
+)
+
+@Composable
+private fun StudyPreviewContent(state: StudyUiState, darkTheme: Boolean = false) {
+    FariTheme(darkTheme = darkTheme) {
+        StudyScreen(state = state, onAction = {}, onNavigateBack = {})
+    }
+}
+
+@Preview(showBackground = true, name = "Study · Loading")
+@Composable
+private fun StudyLoadingPreview() {
+    StudyPreviewContent(StudyUiState())
+}
+
+@Preview(showBackground = true, name = "Study · Deck not found")
+@Composable
+private fun StudyDeckNotFoundPreview() {
+    StudyPreviewContent(
+        StudyUiState(isLoading = false, errorMessage = "This deck could not be found."),
+    )
+}
+
+@Preview(showBackground = true, name = "Study · Empty deck")
+@Composable
+private fun StudyEmptyDeckPreview() {
+    StudyPreviewContent(
+        StudyUiState(
+            isLoading = false,
+            deck = previewStudyDeck.copy(cards = emptyList()),
+            session = StudySession(cards = emptyList(), steps = emptyList()),
+            modelStatus = TtsModelStatus.Ready,
+            errorMessage = "This deck has no cards to study.",
+        ),
+    )
+}
+
+@Preview(showBackground = true, name = "Study · Model setup")
+@Composable
+private fun StudyModelSetupPreview() {
+    StudyPreviewContent(previewStudyState(modelStatus = TtsModelStatus.Missing))
+}
+
+@Preview(showBackground = true, name = "Study · Card front")
+@Composable
+private fun StudyCardFrontPreview() {
+    StudyPreviewContent(previewStudyState())
+}
+
+@Preview(showBackground = true, name = "Study · Card back")
+@Composable
+private fun StudyCardBackPreview() {
+    StudyPreviewContent(previewStudyState(currentStepIndex = 1))
+}
+
+@Preview(showBackground = true, name = "Study · Card · Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun StudyCardDarkPreview() {
+    StudyPreviewContent(previewStudyState(), darkTheme = true)
+}

@@ -13,6 +13,7 @@ kotlin {
 android {
     namespace = "com.gimpel.fari"
     compileSdk = 37
+    compileSdkMinor = 2
 
     defaultConfig {
         applicationId = "com.gimpel.fari"

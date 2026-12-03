@@ -21,6 +21,8 @@ apacheCommonsCompress = "1.28.0"
 sherpaOnnx = "v1.13.5"
 kuromoji = "0.9.0"
 work = "2.11.0"
+uiToolingPreview = "1.13.0"
+uiTooling = "1.13.0"
 
 [libraries]
 kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "coroutines" }
@@ -58,6 +60,7 @@ robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "
 apache-commons-compress = { group = "org.apache.commons", name = "commons-compress", version.ref = "apacheCommonsCompress" }
 sherpa-onnx-android = { group = "com.github.k2-fsa.sherpa-onnx", name = "sherpa-onnx", version.ref = "sherpaOnnx" }
 kuromoji-ipadic = { group = "com.atilika.kuromoji", name = "kuromoji-ipadic", version.ref = "kuromoji" }
+androidx-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview", version.ref = "uiToolingPreview" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
