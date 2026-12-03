@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -24,6 +25,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -46,27 +48,49 @@ import com.gimpel.fari.core.designsystem.FariDimensions
 import com.gimpel.fari.core.designsystem.FariTheme
 
 @Composable
-fun LibraryRoute(onImport: () -> Unit, onDeckClick: (Long) -> Unit) {
+fun LibraryRoute(
+    onImport: () -> Unit,
+    onDeckClick: (Long) -> Unit,
+    scannerAvailable: Boolean,
+    onScan: () -> Unit,
+) {
     val viewModel: LibraryViewModel = koinViewModel()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    LibraryScreen(state = state, onImport = onImport, onDeckClick = onDeckClick, onAction = viewModel::onAction)
+    LibraryScreen(
+        state = state,
+        onImport = onImport,
+        onDeckClick = onDeckClick,
+        onAction = viewModel::onAction,
+        scannerAvailable = scannerAvailable,
+        onScan = onScan,
+    )
 }
+
 @Composable
 fun LibraryScreen(
     state: LibraryUiState,
     onImport: () -> Unit,
     onDeckClick: (Long) -> Unit,
     onAction: (LibraryAction) -> Unit,
+    scannerAvailable: Boolean,
+    onScan: () -> Unit,
 ) {
+    val showScanAction = shouldShowScanAction(state, scannerAvailable)
     when {
         state.isLoading -> LoadingLibrary()
         state.errorMessage != null -> LibraryError(state.errorMessage, onRetry = { onAction(LibraryAction.Retry) })
-        state.decks.isEmpty() -> EmptyStateScreen(onImportClick = onImport)
+        state.decks.isEmpty() -> EmptyStateScreen(
+            onImportClick = onImport,
+            scannerAvailable = showScanAction,
+            onScan = onScan,
+        )
         else -> ImportedLibraryScreen(
             decks = state.decks,
             onImportMore = onImport,
             onDeckClick = onDeckClick,
             onSettingsClick = { deckId -> onAction(LibraryAction.OpenDeckSettings(deckId)) },
+            scannerAvailable = showScanAction,
+            onScan = onScan,
         )
     }
     state.editingDeckId?.let { deckId ->
@@ -79,6 +103,9 @@ fun LibraryScreen(
         }
     }
 }
+
+internal fun shouldShowScanAction(state: LibraryUiState, scannerAvailable: Boolean): Boolean =
+    scannerAvailable && !state.isLoading && state.errorMessage == null
 
 @Composable
 private fun LoadingLibrary() {
@@ -105,10 +132,19 @@ private fun ImportedLibraryScreen(
     onImportMore: () -> Unit,
     onDeckClick: (Long) -> Unit,
     onSettingsClick: (Long) -> Unit,
+    scannerAvailable: Boolean,
+    onScan: () -> Unit,
 ) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0),
+        floatingActionButton = {
+            if (scannerAvailable) {
+                FloatingActionButton(onClick = onScan) {
+                    Icon(Icons.Outlined.PhotoCamera, contentDescription = "Scan a page")
+                }
+            }
+        },
         topBar = {
             CenterAlignedTopAppBar(
                 title = { Text("Fari", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleLarge) },
@@ -181,7 +217,16 @@ private fun LibraryScreenDarkPreview() {
 @Preview(showBackground = true, name = "Library loading")
 @Composable
 private fun LibraryLoadingPreview() {
-        FariTheme { LibraryScreen(state = LibraryUiState(), onImport = {}, onDeckClick = {}, onAction = {}) }
+    FariTheme {
+        LibraryScreen(
+            state = LibraryUiState(),
+            onImport = {},
+            onDeckClick = {},
+            onAction = {},
+            scannerAvailable = false,
+            onScan = {},
+        )
+    }
 }
 
 @Preview(showBackground = true, name = "Library error · Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
@@ -193,6 +238,8 @@ private fun LibraryErrorPreview() {
             onImport = {},
             onDeckClick = {},
             onAction = {},
+            scannerAvailable = false,
+            onScan = {},
         )
     }
 }
@@ -212,6 +259,8 @@ private fun LibraryPreviewContent(darkTheme: Boolean) {
             onImport = {},
             onDeckClick = {},
             onAction = {},
+            scannerAvailable = false,
+            onScan = {},
         )
     }
 }

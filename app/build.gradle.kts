@@ -47,6 +47,7 @@ dependencies {
     implementation(project(":core:designsystem"))
     implementation(project(":feature:deckimport"))
     implementation(project(":feature:library"))
+    implementation(project(":feature:ocr"))
     implementation(project(":feature:study"))
 
     implementation(platform(libs.androidx.compose.bom))

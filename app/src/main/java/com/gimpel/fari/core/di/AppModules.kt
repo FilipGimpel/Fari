@@ -17,6 +17,7 @@ import com.gimpel.fari.feature.deckimport.domain.TextLanguageIdentifier
 import com.gimpel.fari.feature.deckimport.presentation.ImportViewModel
 import com.gimpel.fari.feature.library.presentation.LibraryViewModel
 import com.gimpel.fari.feature.library.domain.UpdateDeckPlaybackSettingsUseCase
+import com.gimpel.fari.feature.ocr.di.ocrModule
 import com.gimpel.fari.feature.study.di.studyModule
 import kotlinx.coroutines.Dispatchers
 import org.koin.android.ext.koin.androidContext
@@ -49,4 +50,4 @@ private val presentationModule = module {
     viewModel { LibraryViewModel(get(), get()) }
 }
 
-val appModules = listOf(dataModule, domainModule, presentationModule, studyModule)
+val appModules = listOf(dataModule, domainModule, presentationModule, ocrModule, studyModule)
