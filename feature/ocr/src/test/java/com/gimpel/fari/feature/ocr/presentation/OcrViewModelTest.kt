@@ -19,7 +19,6 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -55,71 +54,59 @@ class OcrViewModelTest {
     }
 
     @Test
-    fun `pending scanner launch is re-emitted when route starts again`() = runTest(mainDispatcherRule.dispatcher) {
+    fun `pending scanner request remains stable across repeated screen starts`() = runTest(mainDispatcherRule.dispatcher) {
         val viewModel = viewModel(RecordingDeckRepository()) { "A sentence." }
 
         viewModel.onScreenStarted()
-        advanceUntilIdle()
-        assertEquals(OcrEffect.LaunchScanner, viewModel.effects.first())
+        val firstRequest = requireNotNull(viewModel.scannerLaunchRequest.value)
 
-        viewModel.onScannerLaunchEffectConsumed()
         viewModel.onScreenStarted()
-        advanceUntilIdle()
-        assertEquals(OcrEffect.LaunchScanner, withTimeoutOrNull(1L) { viewModel.effects.first() })
+
+        assertEquals(firstRequest, viewModel.scannerLaunchRequest.value)
     }
 
     @Test
-    fun `recreation before launch effect is consumed does not queue a duplicate`() = runTest(mainDispatcherRule.dispatcher) {
+    fun `accepted scanner request does not repeat when screen starts again`() = runTest(mainDispatcherRule.dispatcher) {
         val viewModel = viewModel(RecordingDeckRepository()) { "A sentence." }
 
         viewModel.onScreenStarted()
-        viewModel.onScreenStarted()
-        advanceUntilIdle()
+        val requestId = requireNotNull(viewModel.scannerLaunchRequest.value).id
 
-        assertEquals(OcrEffect.LaunchScanner, viewModel.effects.first())
-        assertNull(withTimeoutOrNull(1L) { viewModel.effects.first() })
+        viewModel.onScannerLaunchAccepted(requestId)
+        viewModel.onScreenStarted()
+
+        assertNull(viewModel.scannerLaunchRequest.value)
     }
 
     @Test
-    fun `retry while scanner launch is queued does not enqueue a duplicate`() = runTest(mainDispatcherRule.dispatcher) {
-        val viewModel = viewModel(RecordingDeckRepository()) { "A sentence." }
-
-        viewModel.onRetry()
-        viewModel.onRetry()
-        advanceUntilIdle()
-
-        assertEquals(OcrEffect.LaunchScanner, viewModel.effects.first())
-        assertNull(withTimeoutOrNull(1L) { viewModel.effects.first() })
-    }
-
-    @Test
-    fun `accepted scanner launch is not repeated when route starts again`() = runTest(mainDispatcherRule.dispatcher) {
+    fun `scanner launch failure clears request and retry creates a new request`() = runTest(mainDispatcherRule.dispatcher) {
         val viewModel = viewModel(RecordingDeckRepository()) { "A sentence." }
 
         viewModel.onScreenStarted()
-        advanceUntilIdle()
-        assertEquals(OcrEffect.LaunchScanner, viewModel.effects.first())
+        val failedRequestId = requireNotNull(viewModel.scannerLaunchRequest.value).id
+        viewModel.onScannerLaunchFailed(
+            failedRequestId,
+            IllegalStateException("The scanner could not start."),
+        )
 
-        viewModel.onScannerLaunchAccepted()
-        viewModel.onScreenStarted()
-        advanceUntilIdle()
-
-        assertNull(withTimeoutOrNull(1L) { viewModel.effects.first() })
-    }
-
-    @Test
-    fun `scanner launch failure clears pending request and remains retryable`() = runTest(mainDispatcherRule.dispatcher) {
-        val viewModel = viewModel(RecordingDeckRepository()) { "A sentence." }
-        viewModel.onScreenStarted()
-        advanceUntilIdle()
-        assertEquals(OcrEffect.LaunchScanner, viewModel.effects.first())
-
-        viewModel.onScannerFailed(IllegalStateException("The scanner could not start."))
-        viewModel.onScreenStarted()
-        advanceUntilIdle()
-
+        assertNull(viewModel.scannerLaunchRequest.value)
         assertEquals("The scanner could not start.", viewModel.uiState.value.errorMessage)
-        assertNull(withTimeoutOrNull(1L) { viewModel.effects.first() })
+
+        viewModel.onRetry()
+        val retryRequest = requireNotNull(viewModel.scannerLaunchRequest.value)
+        assertTrue(retryRequest.id != failedRequestId)
+    }
+
+    @Test
+    fun `retry while scanner request is pending does not change its id`() = runTest(mainDispatcherRule.dispatcher) {
+        val viewModel = viewModel(RecordingDeckRepository()) { "A sentence." }
+
+        viewModel.onRetry()
+        val pendingRequest = requireNotNull(viewModel.scannerLaunchRequest.value)
+
+        viewModel.onRetry()
+
+        assertEquals(pendingRequest, viewModel.scannerLaunchRequest.value)
     }
 
     @Test
@@ -165,8 +152,7 @@ class OcrViewModelTest {
         assertTrue(repository.saved.isEmpty())
 
         viewModel.onRetry()
-        advanceUntilIdle()
-        assertEquals(OcrEffect.LaunchScanner, viewModel.effects.first())
+        assertTrue(viewModel.scannerLaunchRequest.value != null)
     }
 
     @Test
@@ -174,7 +160,12 @@ class OcrViewModelTest {
         val repository = RecordingDeckRepository()
         val viewModel = viewModel(repository) { "A sentence." }
 
-        viewModel.onScannerFailed(MlKitException("Unsupported device", MlKitException.UNSUPPORTED))
+        viewModel.onScreenStarted()
+        val requestId = requireNotNull(viewModel.scannerLaunchRequest.value).id
+        viewModel.onScannerLaunchFailed(
+            requestId,
+            MlKitException("Unsupported device", MlKitException.UNSUPPORTED),
+        )
 
         assertTrue(viewModel.uiState.value.errorMessage.orEmpty().contains("1.7 GB"))
         assertTrue(repository.saved.isEmpty())

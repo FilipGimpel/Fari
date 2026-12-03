@@ -18,8 +18,9 @@ data class OcrUiState(
     val errorMessage: String? = null,
 )
 
+data class ScannerLaunchRequest(val id: Long)
+
 sealed interface OcrEffect {
-    data object LaunchScanner : OcrEffect
     data object NavigateBack : OcrEffect
 }
 
@@ -29,41 +30,42 @@ class OcrViewModel(
     private val mutableUiState = MutableStateFlow(OcrUiState())
     val uiState: StateFlow<OcrUiState> = mutableUiState.asStateFlow()
 
+    private val mutableScannerLaunchRequest = MutableStateFlow<ScannerLaunchRequest?>(null)
+    val scannerLaunchRequest: StateFlow<ScannerLaunchRequest?> = mutableScannerLaunchRequest.asStateFlow()
+
     private val effectChannel = Channel<OcrEffect>(Channel.BUFFERED)
     val effects = effectChannel.receiveAsFlow()
     private var hasStartedScanner = false
-    private var scannerLaunchPending = false
-    private var scannerLaunchEffectQueued = false
+    private var nextScannerLaunchId = 0L
 
     fun onScreenStarted() {
         if (!hasStartedScanner) {
             hasStartedScanner = true
             requestScannerLaunch()
-        } else if (scannerLaunchPending && !scannerLaunchEffectQueued) {
-            enqueueScannerLaunchEffect()
         }
     }
 
-    fun onScannerLaunchEffectConsumed() {
-        scannerLaunchEffectQueued = false
-    }
-
-    fun onScannerLaunchAccepted() {
-        clearScannerLaunchRequest()
+    fun onScannerLaunchAccepted(requestId: Long) {
+        clearScannerLaunchRequest(requestId)
     }
 
     fun onScannerCancelled() {
-        clearScannerLaunchRequest()
+        mutableScannerLaunchRequest.value = null
         emitEffect(OcrEffect.NavigateBack)
     }
 
     fun onScannerFailed(error: Throwable) {
-        clearScannerLaunchRequest()
+        mutableScannerLaunchRequest.value = null
+        mutableUiState.value = OcrUiState(errorMessage = error.toUserMessage())
+    }
+
+    fun onScannerLaunchFailed(requestId: Long, error: Throwable) {
+        if (!clearScannerLaunchRequest(requestId)) return
         mutableUiState.value = OcrUiState(errorMessage = error.toUserMessage())
     }
 
     fun onPagesCaptured(imageLocations: List<String>) {
-        clearScannerLaunchRequest()
+        mutableScannerLaunchRequest.value = null
         mutableUiState.value = OcrUiState(isProcessing = true)
         viewModelScope.launch {
             try {
@@ -93,24 +95,19 @@ class OcrViewModel(
     }
 
     fun onBack() {
-        clearScannerLaunchRequest()
+        mutableScannerLaunchRequest.value = null
         emitEffect(OcrEffect.NavigateBack)
     }
 
     private fun requestScannerLaunch() {
-        scannerLaunchPending = true
-        enqueueScannerLaunchEffect()
+        if (mutableScannerLaunchRequest.value != null) return
+        mutableScannerLaunchRequest.value = ScannerLaunchRequest(id = ++nextScannerLaunchId)
     }
 
-    private fun enqueueScannerLaunchEffect() {
-        if (scannerLaunchEffectQueued) return
-        scannerLaunchEffectQueued = true
-        emitEffect(OcrEffect.LaunchScanner)
-    }
-
-    private fun clearScannerLaunchRequest() {
-        scannerLaunchPending = false
-        scannerLaunchEffectQueued = false
+    private fun clearScannerLaunchRequest(requestId: Long): Boolean {
+        if (mutableScannerLaunchRequest.value?.id != requestId) return false
+        mutableScannerLaunchRequest.value = null
+        return true
     }
 
     private fun emitEffect(effect: OcrEffect) {

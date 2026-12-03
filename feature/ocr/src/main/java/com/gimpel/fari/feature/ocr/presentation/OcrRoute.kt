@@ -74,19 +74,22 @@ fun OcrRoute(onNavigateBack: () -> Unit) {
         }
     }
 
-    val launchScanner: suspend () -> Unit = {
+    val launchScanner: suspend (Long) -> Unit = { requestId ->
         val activity = context.findActivity()
         if (activity == null) {
-            viewModel.onScannerFailed(IllegalStateException("The document scanner is unavailable right now."))
+            viewModel.onScannerLaunchFailed(
+                requestId,
+                IllegalStateException("The document scanner is unavailable right now."),
+            )
         } else {
             try {
                 val intentSender = scanner.getStartScanIntent(activity).await()
                 scannerLauncher.launch(IntentSenderRequest.Builder(intentSender).build())
-                viewModel.onScannerLaunchAccepted()
+                viewModel.onScannerLaunchAccepted(requestId)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                viewModel.onScannerFailed(error)
+                viewModel.onScannerLaunchFailed(requestId, error)
             }
         }
     }
@@ -95,12 +98,13 @@ fun OcrRoute(onNavigateBack: () -> Unit) {
 
     LaunchedEffect(viewModel) {
         viewModel.onScreenStarted()
-        viewModel.effects.collectLatest { effect ->
+        viewModel.scannerLaunchRequest.collectLatest { request ->
+            if (request != null) currentLaunchScanner(request.id)
+        }
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.effects.collect { effect ->
             when (effect) {
-                OcrEffect.LaunchScanner -> {
-                    viewModel.onScannerLaunchEffectConsumed()
-                    currentLaunchScanner()
-                }
                 OcrEffect.NavigateBack -> currentNavigateBack()
             }
         }
