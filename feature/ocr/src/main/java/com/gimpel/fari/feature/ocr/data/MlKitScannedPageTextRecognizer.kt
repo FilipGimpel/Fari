@@ -7,13 +7,18 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.TextRecognizer
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 
-class MlKitScannedPageTextRecognizer(context: Context) : ScannedPageTextRecognizer {
+class MlKitScannedPageTextRecognizer(
+    context: Context,
+    private val ioDispatcher: CoroutineDispatcher,
+) : ScannedPageTextRecognizer {
     private val applicationContext = context.applicationContext
 
-    override suspend fun recognize(imageLocations: List<String>): String {
-        if (imageLocations.isEmpty()) return ""
+    override suspend fun recognize(imageLocations: List<String>): String = withContext(ioDispatcher) {
+        if (imageLocations.isEmpty()) return@withContext ""
 
         val textRecognizer: TextRecognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         val pageTexts = mutableListOf<String>()
@@ -26,6 +31,6 @@ class MlKitScannedPageTextRecognizer(context: Context) : ScannedPageTextRecogniz
         } finally {
             textRecognizer.close()
         }
-        return pageTexts.joinToString(separator = "\n")
+        pageTexts.joinToString(separator = "\n")
     }
 }
