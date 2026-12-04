@@ -70,7 +70,7 @@ class ImportViewModel(
     private val confirmDeckImport: ConfirmDeckImportUseCase,
     private val getAvailableLanguages: GetAvailableLanguagesUseCase,
     private val detectLanguage: DetectLanguageUseCase,
-    private val savedStateHandle: SavedStateHandle = SavedStateHandle(),
+    private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
     private val availableLanguages = getAvailableLanguages()
     private val _uiState = MutableStateFlow(ImportUiState(availableLanguages = availableLanguages))
