@@ -10,6 +10,7 @@ import com.gimpel.fari.feature.deckimport.domain.ConfirmDeckImportUseCase
 import com.gimpel.fari.feature.deckimport.domain.DetectLanguageUseCase
 import com.gimpel.fari.feature.deckimport.domain.GetAvailableLanguagesUseCase
 import com.gimpel.fari.feature.deckimport.domain.PrepareAnkiImportUseCase
+import androidx.lifecycle.SavedStateHandle
 import com.gimpel.fari.feature.deckimport.domain.TextLanguageIdentifier
 import com.gimpel.fari.testutil.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -52,6 +53,7 @@ class ImportViewModelTest {
             DetectLanguageUseCase(object : TextLanguageIdentifier {
                 override suspend fun identify(text: String) = null
             }),
+            SavedStateHandle(),
         )
 
         viewModel.onAction(ImportAction.FileSelected("content://export.txt"))
