@@ -1,5 +1,6 @@
 package com.gimpel.fari.feature.deckimport.presentation
 
+import androidx.lifecycle.SavedStateHandle
 import com.gimpel.fari.core.domain.model.DeckSummary
 import com.gimpel.fari.core.domain.model.ImportDeck
 import com.gimpel.fari.core.domain.model.ImportNote
@@ -10,7 +11,6 @@ import com.gimpel.fari.feature.deckimport.domain.ConfirmDeckImportUseCase
 import com.gimpel.fari.feature.deckimport.domain.DetectLanguageUseCase
 import com.gimpel.fari.feature.deckimport.domain.GetAvailableLanguagesUseCase
 import com.gimpel.fari.feature.deckimport.domain.PrepareAnkiImportUseCase
-import androidx.lifecycle.SavedStateHandle
 import com.gimpel.fari.feature.deckimport.domain.TextLanguageIdentifier
 import com.gimpel.fari.testutil.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
