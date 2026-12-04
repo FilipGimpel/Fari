@@ -9,6 +9,7 @@ data class LocalCard(
     val tags: List<String>,
     val noteType: String?,
     val guid: String?,
+    // Keeps OCR text out of Anki field sanitization during study rendering.
     val isPlainText: Boolean = false,
 )
 
