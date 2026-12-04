@@ -50,6 +50,7 @@ class GetAvailableLanguagesUseCase {
             "tr" to "🇹🇷",
             "uk" to "🇺🇦",
             "vi" to "🇻🇳",
+            "zh" to "🇨🇳",
         )
     }
 }
