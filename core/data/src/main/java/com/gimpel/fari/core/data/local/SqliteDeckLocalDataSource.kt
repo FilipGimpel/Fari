@@ -2,6 +2,7 @@ package com.gimpel.fari.core.data.local
 
 import android.content.ContentValues
 import android.content.Context
+import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import android.util.Log
@@ -124,7 +125,7 @@ class SqliteDeckLocalDataSource(
         val cards = mutableListOf<LocalStudyCard>()
         readableDatabase.query(
             "cards",
-            arrayOf("id", "fields_json", "tags_json"),
+            arrayOf("id", "fields_json", "tags_json", "note_type"),
             "deck_id = ?",
             arrayOf(deckId.toString()),
             null,
@@ -139,6 +140,8 @@ class SqliteDeckLocalDataSource(
                     tags = JSONArray(cursor.getString(2)).let { tags ->
                         List(tags.length()) { index -> tags.optString(index) }
                     },
+                    isPlainText = cursor.getType(3) == Cursor.FIELD_TYPE_BLOB &&
+                        cursor.getBlob(3).contentEquals(PLAIN_TEXT_NOTE_TYPE),
                 )
             }
         }
@@ -146,37 +149,62 @@ class SqliteDeckLocalDataSource(
     }
 
     /** Replaces same-named decks atomically so retries do not duplicate cards. */
-    override fun replaceDecks(decks: List<LocalDeck>) {
+    override fun replaceDecks(decks: List<LocalDeck>) = writeTransaction { db ->
+        decks.forEach { deck ->
+            val existingId = findDeckId(db, deck.name)
+            val deckValues = deck.toContentValues(deck.name)
+            val deckId = existingId ?: db.insertOrThrow("decks", null, deckValues)
+            if (existingId != null) db.update("decks", deckValues, "id = ?", arrayOf(deckId.toString()))
+            db.delete("cards", "deck_id = ?", arrayOf(deckId.toString()))
+            insertCards(db, deckId, deck.cards)
+        }
+    }
+
+    override fun saveNewDeck(deck: LocalDeck): String = writeTransaction { db ->
+        var name = deck.name
+        var suffix = 2
+        while (findDeckId(db, name) != null) {
+            name = "${deck.name} ($suffix)"
+            suffix++
+        }
+        val deckId = db.insertOrThrow("decks", null, deck.toContentValues(name))
+        insertCards(db, deckId, deck.cards)
+        name
+    }
+
+    private fun <T> writeTransaction(write: (SQLiteDatabase) -> T): T {
         val db = writableDatabase
         db.beginTransaction()
         try {
-            decks.forEach { deck ->
-                val existingId = findDeckId(db, deck.name)
-                val deckValues = ContentValues().apply {
-                    put("name", deck.name)
-                    put("front_language_code", deck.frontLanguageCode)
-                    put("back_language_code", deck.backLanguageCode)
-                }
-                val deckId = existingId ?: db.insertOrThrow("decks", null, deckValues)
-                if (existingId != null) db.update("decks", deckValues, "id = ?", arrayOf(deckId.toString()))
-                db.delete("cards", "deck_id = ?", arrayOf(deckId.toString()))
-                deck.cards.forEach { card ->
-                    db.insertOrThrow(
-                        "cards",
-                        null,
-                        ContentValues().apply {
-                            put("deck_id", deckId)
-                            put("fields_json", JSONArray(card.fields).toString())
-                            put("tags_json", JSONArray(card.tags).toString())
-                            put("note_type", card.noteType)
-                            put("guid", card.guid)
-                        },
-                    )
-                }
-            }
+            val result = write(db)
             db.setTransactionSuccessful()
+            return result
         } finally {
             db.endTransaction()
+        }
+    }
+
+    private fun LocalDeck.toContentValues(deckName: String) = ContentValues().apply {
+        put("name", deckName)
+        put("front_language_code", frontLanguageCode)
+        put("back_language_code", backLanguageCode)
+    }
+
+    private fun insertCards(db: SQLiteDatabase, deckId: Long, cards: List<LocalCard>) {
+        cards.forEach { card ->
+            db.insertOrThrow(
+                "cards",
+                null,
+                ContentValues().apply {
+                    put("deck_id", deckId)
+                    put("fields_json", JSONArray(card.fields).toString())
+                    put("tags_json", JSONArray(card.tags).toString())
+                    // A BLOB marker stays distinct from every imported Anki note-type string.
+                    if (card.isPlainText) put("note_type", PLAIN_TEXT_NOTE_TYPE)
+                    else put("note_type", card.noteType)
+                    put("guid", card.guid)
+                },
+            )
         }
     }
 
@@ -287,5 +315,6 @@ class SqliteDeckLocalDataSource(
         const val REPETITION_MODE_FIRST_FIRST_SECOND = "first_first_second"
         const val REPETITION_MODE_FIRST_SECOND_SECOND = "first_second_second"
         const val DATABASE_VERSION = 4
+        val PLAIN_TEXT_NOTE_TYPE = "fari:plain-text".encodeToByteArray()
     }
 }
