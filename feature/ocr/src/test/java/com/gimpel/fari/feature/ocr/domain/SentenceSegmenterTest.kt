@@ -23,6 +23,14 @@ class SentenceSegmenterTest {
     }
 
     @Test
+    fun `does not split a sentence when OCR wraps it onto another line`() {
+        assertEquals(
+            listOf("This sentence wraps onto a second line."),
+            segmenter.split("This sentence wraps\r\nonto a second line."),
+        )
+    }
+
+    @Test
     fun `keeps text without ending punctuation as one sentence`() {
         assertEquals(listOf("A line of text"), segmenter.split("  A line of text  "))
     }
