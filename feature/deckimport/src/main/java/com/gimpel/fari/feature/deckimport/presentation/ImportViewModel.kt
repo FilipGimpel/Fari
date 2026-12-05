@@ -73,6 +73,10 @@ class ImportViewModel(
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
     private val availableLanguages = getAvailableLanguages()
+    private var hasLaunchedPicker: Boolean
+        get() = savedStateHandle[KEY_LAUNCHED_PICKER] ?: false
+        set(value) { savedStateHandle[KEY_LAUNCHED_PICKER] = value }
+
     private val _uiState = MutableStateFlow(ImportUiState(availableLanguages = availableLanguages))
     val uiState: StateFlow<ImportUiState> = _uiState.asStateFlow()
 
@@ -80,8 +84,8 @@ class ImportViewModel(
     val effects = effectChannel.receiveAsFlow()
 
     fun onScreenStarted() {
-        if (savedStateHandle[INITIAL_PICKER_REQUESTED_KEY] == true) return
-        savedStateHandle[INITIAL_PICKER_REQUESTED_KEY] = true
+        if (hasLaunchedPicker) return
+        hasLaunchedPicker = true
         emitEffect(ImportEffect.OpenFilePicker)
     }
 
@@ -214,7 +218,7 @@ class ImportViewModel(
     }
 
     private companion object {
-        const val INITIAL_PICKER_REQUESTED_KEY = "initial_picker_requested"
+        const val KEY_LAUNCHED_PICKER = "launched_picker"
         val SUPPORTED_SPEECH_LANGUAGES = SupportedSpeechLanguages.codes
     }
 }
