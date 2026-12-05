@@ -1,5 +1,6 @@
 package com.gimpel.fari.feature.deckimport.presentation
 
+import androidx.lifecycle.SavedStateHandle
 import com.gimpel.fari.core.domain.model.DeckSummary
 import com.gimpel.fari.core.domain.model.ImportDeck
 import com.gimpel.fari.core.domain.model.ImportNote
@@ -52,6 +53,7 @@ class ImportViewModelTest {
             DetectLanguageUseCase(object : TextLanguageIdentifier {
                 override suspend fun identify(text: String) = null
             }),
+            SavedStateHandle(),
         )
 
         viewModel.onAction(ImportAction.FileSelected("content://export.txt"))

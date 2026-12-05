@@ -45,7 +45,7 @@ private val domainModule = module {
 }
 
 private val presentationModule = module {
-    viewModel { ImportViewModel(get(), get(), get(), get()) }
+    viewModel { ImportViewModel(get(), get(), get(), get(), get()) }
     viewModel { LibraryViewModel(get(), get()) }
 }
 

@@ -1,5 +1,6 @@
 package com.gimpel.fari.feature.deckimport.presentation
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gimpel.fari.core.domain.model.DeckImportSelection
@@ -69,6 +70,7 @@ class ImportViewModel(
     private val confirmDeckImport: ConfirmDeckImportUseCase,
     private val getAvailableLanguages: GetAvailableLanguagesUseCase,
     private val detectLanguage: DetectLanguageUseCase,
+    private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
     private val availableLanguages = getAvailableLanguages()
     private val _uiState = MutableStateFlow(ImportUiState(availableLanguages = availableLanguages))
@@ -76,11 +78,10 @@ class ImportViewModel(
 
     private val effectChannel = Channel<ImportEffect>(Channel.BUFFERED)
     val effects = effectChannel.receiveAsFlow()
-    private var hasRequestedInitialPicker = false
 
     fun onScreenStarted() {
-        if (hasRequestedInitialPicker) return
-        hasRequestedInitialPicker = true
+        if (savedStateHandle[INITIAL_PICKER_REQUESTED_KEY] == true) return
+        savedStateHandle[INITIAL_PICKER_REQUESTED_KEY] = true
         emitEffect(ImportEffect.OpenFilePicker)
     }
 
@@ -213,6 +214,7 @@ class ImportViewModel(
     }
 
     private companion object {
+        const val INITIAL_PICKER_REQUESTED_KEY = "initial_picker_requested"
         val SUPPORTED_SPEECH_LANGUAGES = SupportedSpeechLanguages.codes
     }
 }
