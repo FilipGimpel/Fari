@@ -47,7 +47,13 @@ internal class KokoroModelStore(
             return@withLock
         }
         mutableStatus.value = TtsModelStatus.Downloading(progress = null)
-        InstallKokoroModelWork.enqueue(appContext, ExistingWorkPolicy.REPLACE)
+        try {
+            InstallKokoroModelWork.enqueue(appContext, ExistingWorkPolicy.REPLACE)
+        } catch (error: Exception) {
+            val message = error.message?.takeIf(String::isNotBlank) ?: "Could not schedule voice model setup."
+            mutableStatus.value = TtsModelStatus.Failed(message)
+            throw error
+        }
     }
 
     fun installedModelDirectory(): File? = KokoroModelFiles.installedDirectory(appContext)
@@ -61,7 +67,7 @@ internal class KokoroModelStore(
         val currentRun = if (runTag == null) emptyList() else workInfos.filter { runTag in it.tags }
         if (currentRun.isEmpty()) {
             return mutableStatus.value.takeIf {
-                it is TtsModelStatus.Downloading || it is TtsModelStatus.Preparing
+                it is TtsModelStatus.Downloading || it is TtsModelStatus.Preparing || it is TtsModelStatus.Failed
             } ?: TtsModelStatus.Missing
         }
 

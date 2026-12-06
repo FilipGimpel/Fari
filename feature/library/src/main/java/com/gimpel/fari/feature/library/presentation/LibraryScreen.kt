@@ -34,6 +34,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -77,6 +78,15 @@ fun LibraryRoute(
     ) {
         onDownloadTtsModel()
     }
+    val requestPermissionOrDownload: () -> Unit = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            onDownloadTtsModel()
+        }
+    }
     var isLibraryVisible by remember { mutableStateOf(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         isLibraryVisible = true
@@ -90,13 +100,7 @@ fun LibraryRoute(
             modelStatus is TtsModelStatus.Missing
         ) {
             hasRequestedAutomaticDownload = true
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-            ) {
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            } else {
-                onDownloadTtsModel()
-            }
+            requestPermissionOrDownload()
         }
     }
     LibraryScreen(
@@ -107,6 +111,7 @@ fun LibraryRoute(
         onAction = viewModel::onAction,
         scannerAvailable = scannerAvailable,
         onScan = onScan,
+        onDownloadTtsModel = requestPermissionOrDownload,
     )
 }
 
@@ -119,6 +124,7 @@ fun LibraryScreen(
     onAction: (LibraryAction) -> Unit,
     scannerAvailable: Boolean,
     onScan: () -> Unit,
+    onDownloadTtsModel: () -> Unit = {},
 ) {
     val showScanAction = shouldShowScanAction(state, scannerAvailable)
     when {
@@ -137,6 +143,7 @@ fun LibraryScreen(
             onSettingsClick = { deckId -> onAction(LibraryAction.OpenDeckSettings(deckId)) },
             scannerAvailable = showScanAction,
             onScan = onScan,
+            onRetryTtsModel = onDownloadTtsModel,
         )
     }
     state.editingDeckId?.let { deckId ->
@@ -181,6 +188,7 @@ private fun ImportedLibraryScreen(
     onSettingsClick: (Long) -> Unit,
     scannerAvailable: Boolean,
     onScan: () -> Unit,
+    onRetryTtsModel: () -> Unit,
 ) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -207,7 +215,7 @@ private fun ImportedLibraryScreen(
             verticalArrangement = Arrangement.spacedBy(FariDimensions.space12),
         ) {
             Text("Your library", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.headlineLarge)
-            TtsModelProgressBanner(ttsModelStatus)
+            TtsModelProgressBanner(ttsModelStatus, onRetryTtsModel)
             decks.forEach { deck ->
                 Card(
                     onClick = { onDeckClick(deck.id) },
@@ -240,7 +248,25 @@ private fun ImportedLibraryScreen(
 }
 
 @Composable
-private fun TtsModelProgressBanner(status: TtsModelStatus) {
+private fun TtsModelProgressBanner(status: TtsModelStatus, onRetry: () -> Unit) {
+    if (status is TtsModelStatus.Failed) {
+        Card(
+            modifier = Modifier.fillMaxWidth().border(FariDimensions.borderWidth, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.medium),
+            shape = MaterialTheme.shapes.medium,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+            elevation = CardDefaults.cardElevation(defaultElevation = FariDimensions.cardElevation),
+        ) {
+            Column(
+                Modifier.fillMaxWidth().padding(FariDimensions.space16),
+                verticalArrangement = Arrangement.spacedBy(FariDimensions.space4),
+            ) {
+                Text("Voice model setup failed", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.titleSmall)
+                Text(status.message, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                TextButton(onClick = onRetry) { Text("Retry setup") }
+            }
+        }
+        return
+    }
     val (stage, progress) = when (status) {
         is TtsModelStatus.Downloading -> "Downloading" to status.progress
         is TtsModelStatus.Preparing -> "Preparing" to status.progress
