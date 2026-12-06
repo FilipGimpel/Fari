@@ -6,6 +6,7 @@ plugins {
 android {
     namespace = "com.gimpel.fari.feature.deckimport"
     compileSdk = 37
+    compileSdkMinor = 2
     defaultConfig { minSdk = 24 }
     buildFeatures { compose = true }
     compileOptions {
@@ -32,6 +33,8 @@ dependencies {
     implementation(libs.koin.compose.viewmodel)
     implementation(libs.mlkit.language.id)
     implementation(libs.kotlinx.coroutines.play.services)
+    debugImplementation(libs.androidx.compose.ui.tooling)
+    debugImplementation(libs.androidx.ui.tooling.preview)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

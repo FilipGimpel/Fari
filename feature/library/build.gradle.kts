@@ -6,6 +6,7 @@ plugins {
 android {
     namespace = "com.gimpel.fari.feature.library"
     compileSdk = 37
+    compileSdkMinor = 2
     defaultConfig { minSdk = 24 }
     buildFeatures { compose = true }
     compileOptions {
@@ -28,6 +29,9 @@ dependencies {
     implementation(platform(libs.koin.bom))
     implementation(libs.koin.compose)
     implementation(libs.koin.compose.viewmodel)
+
+    debugImplementation(libs.androidx.compose.ui.tooling)
+    debugImplementation(libs.androidx.ui.tooling.preview)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
