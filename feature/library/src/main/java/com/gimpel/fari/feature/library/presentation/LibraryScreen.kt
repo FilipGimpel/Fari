@@ -16,9 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.PhotoCamera
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -27,7 +25,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -37,7 +34,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import com.gimpel.fari.core.domain.model.DeckSummary
 import com.gimpel.fari.core.domain.model.CardOrder
 import com.gimpel.fari.core.domain.model.SideOrder
@@ -177,10 +173,6 @@ private fun ImportedLibraryScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.labelSmall,
                             )
-                        }
-                        Icon(Icons.Outlined.Check, contentDescription = "Imported", tint = MaterialTheme.colorScheme.primary)
-                        IconButton(onClick = { onSettingsClick(deck.id) }) {
-                            Icon(Icons.Outlined.Tune, contentDescription = "Settings for ${deck.name}", tint = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }
