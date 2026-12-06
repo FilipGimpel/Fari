@@ -23,11 +23,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Equalizer
-import androidx.compose.material.icons.outlined.FolderCopy
 import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.PhotoCamera
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -35,9 +33,6 @@ import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Scaffold
@@ -61,7 +56,6 @@ import com.gimpel.fari.core.designsystem.FariTheme
 fun EmptyStateScreen(
     onAccountClick: () -> Unit = {},
     onHelpClick: () -> Unit = {},
-    onSettingsClick: () -> Unit = {},
     onImportClick: () -> Unit = {},
     scannerAvailable: Boolean = false,
     onScan: () -> Unit = {},
@@ -91,32 +85,6 @@ fun EmptyStateScreen(
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
-        },
-        bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = FariDimensions.hairline) {
-                NavigationBarItem(
-                    selected = true,
-                    onClick = {},
-                    icon = { Icon(Icons.Outlined.FolderCopy, contentDescription = null) },
-                    label = { Text("Library") },
-                    colors = navColors(),
-                )
-                NavigationBarItem(
-                    selected = false,
-                    onClick = {},
-                    enabled = false,
-                    icon = { Icon(Icons.Outlined.Headphones, contentDescription = null) },
-                    label = { Text("Practice") },
-                    colors = navColors(),
-                )
-                NavigationBarItem(
-                    selected = false,
-                    onClick = onSettingsClick,
-                    icon = { Icon(Icons.Outlined.Tune, contentDescription = null) },
-                    label = { Text("Settings") },
-                    colors = navColors(),
-                )
-            }
         },
     ) { innerPadding ->
         Column(
@@ -221,17 +189,6 @@ private fun FeatureCard(
         }
     }
 }
-
-@Composable
-private fun navColors() = NavigationBarItemDefaults.colors(
-    selectedIconColor = MaterialTheme.colorScheme.primary,
-    selectedTextColor = MaterialTheme.colorScheme.primary,
-    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-    disabledIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
-    disabledTextColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
-)
 
 @Composable
 private fun AudioHeroGraphic(modifier: Modifier = Modifier) {
