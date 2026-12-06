@@ -4,7 +4,7 @@
 
 **Goal:** Add Sessions, Library, and Settings bottom tabs while retaining the existing Library flows.
 
-**Architecture:** Keep top-level route coordination in the app navigation layer. Give each tab a Navigation 3 stack, display a Material 3 `NavigationBar` at tab roots, and show Sessions and Settings as small presentation placeholders.
+**Architecture:** Keep top-level route coordination in the app navigation layer. Give each tab a Navigation 3 stack and its own decorated entries, display a Material 3 `NavigationBar` at tab roots, and show Sessions and Settings as small presentation placeholders.
 
 **Tech Stack:** Kotlin, Jetpack Compose, Material 3, Navigation 3, kotlinx.serialization.
 
@@ -16,11 +16,12 @@
 - Library remains the initial tab and keeps import, study, and OCR scan as child routes.
 - Sessions and Settings are simple placeholders without speculative feature modules or domain logic.
 - Hide the bottom bar inside Library child flows and show it on tab roots.
+- Remove the empty Library screen’s legacy bottom row so only the app-level tab bar is shown.
 - Make no database schema, migration, or persistence changes.
 
 ## Review Focus
 
-- Restoring the selected tab and each Navigation 3 stack after activity recreation; use saveable Compose state and `rememberNavBackStack`.
+- Restoring the selected tab and each Navigation 3 stack after activity recreation; use saveable Compose state, `rememberNavBackStack`, and one `rememberDecoratedNavEntries` group per tab.
 - Switching away from a nested Library route and returning to it; preserve that route and show the bar only at the tab root.
 - Pressing Back while a tab has child routes; pop the active tab stack only.
 - Opening OCR; retain the existing Library-only push guard and keep OCR on the Library stack.
@@ -46,22 +47,27 @@
 
 **Files:**
 - Modify: `app/src/main/java/com/gimpel/fari/core/navigation/AppNavigation.kt`
+- Modify: `feature/library/src/main/java/com/gimpel/fari/feature/library/presentation/EmptyStateScreen.kt`
 
 **Interfaces:**
 - Adds serializable `SessionsKey` and `SettingsKey` roots alongside `LibraryKey`.
 - Adds an app tab model with labels in the exact requested order and selected Library at launch.
 - Keeps `libraryBackStack` as the owner of `ImportKey`, `StudyKey`, and `OcrKey` routes.
+- Produces a separate decorated entry list for each tab so its saveable state and ViewModels survive tab switches.
 
 - [x] Create saveable Navigation 3 stacks for Sessions, Library, and Settings, and a saveable selected-tab value defaulting to Library.
-- [x] Render the selected stack through the existing `NavDisplay` decorators; route Sessions and Settings roots to their placeholders, and leave the existing Library child routes on `libraryBackStack`.
+- [x] Route Sessions and Settings roots to their placeholders, and leave the existing Library child routes on `libraryBackStack`.
 - [x] Add a Material 3 `NavigationBar` with the exact labels and order. Switch stacks on tab selection, show the bar only when the active stack is at its root, and handle Back against the active stack.
 - [x] Keep OCR routing guards tied to the Library stack and retain existing import and study callbacks.
+- [x] Create separate `rememberDecoratedNavEntries` groups with separate saveable-state and ViewModel decorators for all three tab stacks, and pass the selected group to `NavDisplay(entries = ...)`.
+- [x] Remove the legacy empty-state bottom row and its disabled/no-op navigation callbacks, retaining the Library content and import/scan actions.
 - [x] Run `./gradlew :app:compileDebugKotlin` and inspect `git diff --check`; confirm no database or migration files changed.
 
 ### Task 3: Commit the complete change
 
 **Files:**
-- Include the implementation, design, and plan files above.
+- Include app navigation, app dependencies, tab placeholders, the empty Library screen, design, and plan.
 
-- [ ] Stage the feature changes and the ignored Superpowers design/plan docs explicitly.
-- [ ] Commit as `feat: add bottom tab navigation`.
+- [x] Stage the initial feature changes and ignored Superpowers design/plan docs explicitly.
+- [x] Commit the initial implementation as `feat: add bottom tab navigation`.
+- [x] Commit the reviewed fixes as `fix: preserve tab state and remove duplicate navigation`.

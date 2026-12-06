@@ -24,8 +24,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
-import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
@@ -74,10 +75,79 @@ fun AppNavigation() {
     val libraryBackStack = rememberNavBackStack(LibraryKey)
     val settingsBackStack = rememberNavBackStack(SettingsKey)
     var selectedTab by rememberSaveable { mutableStateOf(AppTab.LIBRARY) }
-    val activeBackStack = when (selectedTab) {
-        AppTab.SESSIONS -> sessionsBackStack
-        AppTab.LIBRARY -> libraryBackStack
-        AppTab.SETTINGS -> settingsBackStack
+
+    val appEntryProvider = entryProvider<NavKey> {
+        entry<SessionsKey> {
+            TabPlaceholderScreen(
+                title = "Sessions",
+                message = "Your study sessions will appear here.",
+            )
+        }
+        entry<LibraryKey> {
+            val context = LocalContext.current
+            val scannerAvailable = remember(context) { isOcrScannerAvailable(context) }
+            LibraryRoute(
+                onImport = { libraryBackStack.add(ImportKey) },
+                onDeckClick = { deckId -> libraryBackStack.add(StudyKey(deckId)) },
+                scannerAvailable = scannerAvailable,
+                onScan = {
+                    if (shouldPushOcrRoute(libraryBackStack)) libraryBackStack.add(OcrKey)
+                },
+            )
+        }
+        entry<SettingsKey> {
+            TabPlaceholderScreen(
+                title = "Settings",
+                message = "App settings will appear here.",
+            )
+        }
+        entry<ImportKey> {
+            DeckImportRoute(
+                onNavigateBack = { if (libraryBackStack.size > 1) libraryBackStack.removeLastOrNull() },
+            )
+        }
+        entry<StudyKey> { key ->
+            StudyRoute(
+                deckId = key.deckId,
+                onNavigateBack = { if (libraryBackStack.size > 1) libraryBackStack.removeLastOrNull() },
+            )
+        }
+        entry<OcrKey> {
+            OcrRoute(
+                onNavigateBack = {
+                    if (shouldPopOcrRoute(libraryBackStack)) libraryBackStack.removeLastOrNull()
+                },
+            )
+        }
+    }
+    val sessionsEntries = rememberDecoratedNavEntries(
+        sessionsBackStack,
+        listOf(
+            rememberSaveableStateHolderNavEntryDecorator(),
+            rememberViewModelStoreNavEntryDecorator(),
+        ),
+        appEntryProvider,
+    )
+    val libraryEntries = rememberDecoratedNavEntries(
+        libraryBackStack,
+        listOf(
+            rememberSaveableStateHolderNavEntryDecorator(),
+            rememberViewModelStoreNavEntryDecorator(),
+        ),
+        appEntryProvider,
+    )
+    val settingsEntries = rememberDecoratedNavEntries(
+        settingsBackStack,
+        listOf(
+            rememberSaveableStateHolderNavEntryDecorator(),
+            rememberViewModelStoreNavEntryDecorator(),
+        ),
+        appEntryProvider,
+    )
+    val (activeBackStack, activeEntries) = when (selectedTab) {
+        AppTab.SESSIONS -> sessionsBackStack to sessionsEntries
+        AppTab.LIBRARY -> libraryBackStack to libraryEntries
+        AppTab.SETTINGS -> settingsBackStack to settingsEntries
     }
 
     Scaffold(
@@ -97,59 +167,8 @@ fun AppNavigation() {
                 .fillMaxSize()
                 .padding(contentPadding)
                 .consumeWindowInsets(contentPadding),
-            backStack = activeBackStack,
+            entries = activeEntries,
             onBack = { if (activeBackStack.size > 1) activeBackStack.removeLastOrNull() },
-            entryDecorators = listOf(
-                rememberSaveableStateHolderNavEntryDecorator(),
-                rememberViewModelStoreNavEntryDecorator(),
-            ),
-            entryProvider = { key ->
-                when (key) {
-                    SessionsKey -> NavEntry(key) {
-                        TabPlaceholderScreen(
-                            title = "Sessions",
-                            message = "Your study sessions will appear here.",
-                        )
-                    }
-                    LibraryKey -> NavEntry(key) {
-                        val context = LocalContext.current
-                        val scannerAvailable = remember(context) { isOcrScannerAvailable(context) }
-                        LibraryRoute(
-                            onImport = { libraryBackStack.add(ImportKey) },
-                            onDeckClick = { deckId -> libraryBackStack.add(StudyKey(deckId)) },
-                            scannerAvailable = scannerAvailable,
-                            onScan = {
-                                if (shouldPushOcrRoute(libraryBackStack)) libraryBackStack.add(OcrKey)
-                            },
-                        )
-                    }
-                    SettingsKey -> NavEntry(key) {
-                        TabPlaceholderScreen(
-                            title = "Settings",
-                            message = "App settings will appear here.",
-                        )
-                    }
-                    ImportKey -> NavEntry(key) {
-                        DeckImportRoute(
-                            onNavigateBack = { if (libraryBackStack.size > 1) libraryBackStack.removeLastOrNull() },
-                        )
-                    }
-                    is StudyKey -> NavEntry(key) {
-                        StudyRoute(
-                            deckId = key.deckId,
-                            onNavigateBack = { if (libraryBackStack.size > 1) libraryBackStack.removeLastOrNull() },
-                        )
-                    }
-                    OcrKey -> NavEntry(key) {
-                        OcrRoute(
-                            onNavigateBack = {
-                                if (shouldPopOcrRoute(libraryBackStack)) libraryBackStack.removeLastOrNull()
-                            },
-                        )
-                    }
-                    else -> error("Unknown navigation key: $key")
-                }
-            },
         )
     }
 }
