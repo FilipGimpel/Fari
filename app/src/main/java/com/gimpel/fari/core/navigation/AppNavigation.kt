@@ -2,6 +2,7 @@ package com.gimpel.fari.core.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavEntry
@@ -13,7 +14,12 @@ import com.gimpel.fari.feature.deckimport.presentation.DeckImportRoute
 import com.gimpel.fari.feature.library.presentation.LibraryRoute
 import com.gimpel.fari.feature.ocr.isOcrScannerAvailable
 import com.gimpel.fari.feature.ocr.presentation.OcrRoute
+import com.gimpel.fari.feature.study.domain.DownloadTtsModelUseCase
+import com.gimpel.fari.feature.study.domain.ObserveTtsModelStatusUseCase
 import com.gimpel.fari.feature.study.presentation.StudyRoute
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -35,6 +41,21 @@ internal fun shouldPopOcrRoute(backStack: List<NavKey>): Boolean =
 
 @Composable
 fun AppNavigation() {
+    val observeTtsModelStatus: ObserveTtsModelStatusUseCase = koinInject()
+    val downloadTtsModel: DownloadTtsModelUseCase = koinInject()
+    val ttsModelStatus = observeTtsModelStatus()
+    val downloadScope = rememberCoroutineScope()
+    val startTtsModelDownload: () -> Unit = {
+        downloadScope.launch {
+            try {
+                downloadTtsModel()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Scheduling failures should not block the library.
+            }
+        }
+    }
     val backStack = rememberNavBackStack(LibraryKey)
     NavDisplay(
         backStack = backStack,
@@ -52,6 +73,8 @@ fun AppNavigation() {
                         onImport = { backStack.add(ImportKey) },
                         onDeckClick = { deckId -> backStack.add(StudyKey(deckId)) },
                         scannerAvailable = scannerAvailable,
+                        ttsModelStatus = ttsModelStatus,
+                        onDownloadTtsModel = startTtsModelDownload,
                         onScan = {
                             if (shouldPushOcrRoute(backStack)) backStack.add(OcrKey)
                         },

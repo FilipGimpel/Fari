@@ -1,6 +1,7 @@
 package com.gimpel.fari.feature.study.domain
 
 import com.gimpel.fari.core.domain.model.StudyDeck
+import com.gimpel.fari.core.domain.model.TtsModelStatus
 import com.gimpel.fari.core.domain.repository.DeckRepository
 import kotlinx.coroutines.flow.StateFlow
 
