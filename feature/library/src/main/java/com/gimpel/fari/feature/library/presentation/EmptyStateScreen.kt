@@ -10,9 +10,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,11 +30,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -53,7 +52,6 @@ import com.gimpel.fari.core.domain.model.TtsModelStatus
 
 /** Empty library screen shown before the user imports their first deck. */
 @Composable
-@OptIn(ExperimentalMaterial3Api::class)
 fun EmptyStateScreen(
     onAccountClick: () -> Unit = {},
     onHelpClick: () -> Unit = {},
@@ -101,14 +99,6 @@ fun EmptyStateScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(FariDimensions.space12),
         ) {
-            TtsModelProgressBanner(
-                status = ttsModelStatus,
-                onDownloadOverMobileData = onDownloadOverMobileData,
-                onRetrySetup = onRetryTtsModel,
-                showNotificationPermissionAction = showNotificationPermissionAction,
-                onRequestNotificationPermission = onRequestNotificationPermission,
-            )
-
             Column(
                 modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -160,6 +150,14 @@ fun EmptyStateScreen(
                         )
                     }
                 }
+
+                TtsModelProgressBanner(
+                    status = ttsModelStatus,
+                    onDownloadOverMobileData = onDownloadOverMobileData,
+                    onRetrySetup = onRetryTtsModel,
+                    showNotificationPermissionAction = showNotificationPermissionAction,
+                    onRequestNotificationPermission = onRequestNotificationPermission,
+                )
 
                 Row(horizontalArrangement = Arrangement.spacedBy(FariDimensions.space12), modifier = Modifier.fillMaxWidth()) {
                     FeatureCard(
@@ -248,12 +246,18 @@ private fun AudioHeroGraphic(modifier: Modifier = Modifier) {
 @Preview(showBackground = true, name = "Empty library")
 @Composable
 private fun EmptyStateScreenPreview() {
-    FariTheme(darkTheme = false) { EmptyStateScreen() }
+    FariTheme(darkTheme = false) { EmptyStateScreen(
+        ttsModelStatus = TtsModelStatus.Downloading(0.27f),
+        showNotificationPermissionAction = true
+    ) }
 }
 
 @Preview(showBackground = true, name = "Empty library · Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun EmptyStateScreenDarkPreview() {
-    FariTheme(darkTheme = true) { EmptyStateScreen() }
+    FariTheme(darkTheme = true) { EmptyStateScreen(
+        ttsModelStatus = TtsModelStatus.Downloading(0.27f),
+        showNotificationPermissionAction = true
+    ) }
 }
 
