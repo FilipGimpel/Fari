@@ -32,7 +32,6 @@ dependencies {
     implementation(libs.koin.compose.viewmodel)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
-    debugImplementation(libs.androidx.ui.tooling.preview)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
