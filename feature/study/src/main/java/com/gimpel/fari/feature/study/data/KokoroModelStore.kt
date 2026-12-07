@@ -83,6 +83,7 @@ internal class KokoroModelStore(
                 mutableStatus.value = statusFor(workInfos)
             }
         } catch (error: Exception) {
+            // TODO we should not show technical errors to users
             val message = error.message?.takeIf(String::isNotBlank) ?: "Could not schedule voice model setup."
             mutableStatus.value = TtsModelStatus.Failed(message)
             throw error
@@ -105,6 +106,7 @@ internal class KokoroModelStore(
 
         val failedWork = currentRun.firstOrNull { it.state == WorkInfo.State.FAILED }
         if (failedWork != null) {
+            // TODO we should not show technical errors to users
             val message = failedWork.outputData.getString(InstallKokoroModelWork.KEY_ERROR_MESSAGE)
                 ?.takeIf(String::isNotBlank)
                 ?: "The voice model could not be prepared."
@@ -113,11 +115,7 @@ internal class KokoroModelStore(
 
         val download = currentRun.firstOrNull { InstallKokoroModelWork.DOWNLOAD_TAG in it.tags }
         val preparing = currentRun.firstOrNull { InstallKokoroModelWork.PREPARING_TAG in it.tags }
-        if (download?.state == WorkInfo.State.ENQUEUED &&
-            download.constraints.requiredNetworkType == NetworkType.UNMETERED
-        ) {
-            return TtsModelStatus.WaitingForWifi
-        }
+
         if (download?.state == WorkInfo.State.ENQUEUED || download?.state == WorkInfo.State.RUNNING) {
             return TtsModelStatus.Downloading(download.progress.progressFraction())
         }
