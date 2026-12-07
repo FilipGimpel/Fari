@@ -164,12 +164,6 @@ fun DeckImportScreen(
                 Spacer(Modifier.weight(1f))
                 Text("${state.enabledDeckCount} of ${state.decks.size} enabled", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
             }
-            Text(
-                "Kokoro voices are available in American English, French, Hindi, Italian, Japanese, Brazilian Portuguese, Spanish, and Mandarin Chinese. Choose a language for each card side.",
-                modifier = Modifier.padding(horizontal = FariDimensions.space2),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall,
-            )
             state.decks.forEach { selection ->
                 DeckChoiceCard(
                     selection = selection,
