@@ -34,7 +34,6 @@ dependencies {
     implementation(libs.mlkit.language.id)
     implementation(libs.kotlinx.coroutines.play.services)
     debugImplementation(libs.androidx.compose.ui.tooling)
-    debugImplementation(libs.androidx.ui.tooling.preview)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
