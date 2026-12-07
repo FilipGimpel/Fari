@@ -156,7 +156,7 @@ private fun ModelSetupContent(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(FariDimensions.space12, Alignment.CenterVertically),
     ) {
-        Text("Prepare Kokoro speech", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+        Text("Setting up voice model", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
         Text(
             "The multilingual voice model is downloaded separately from the app and kept on this device. After setup, card speech works offline.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
