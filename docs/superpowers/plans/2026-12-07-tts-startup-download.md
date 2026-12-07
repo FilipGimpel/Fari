@@ -79,4 +79,4 @@
 - Review all changes against this plan and the design note.
 
 - [x] Confirm no database files or migration versions changed; inspect the final diff and `git status`.
-- [ ] Commit the feature on `codex/tts-download-on-startup`, push the branch, and open a PR targeting `main` with behavior and compile-check summary.
+- [x] Commit the feature on `codex/tts-download-on-startup`, push the branch, and open a PR targeting `main` with behavior and compile-check summary.
