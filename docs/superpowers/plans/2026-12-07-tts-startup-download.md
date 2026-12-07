@@ -65,11 +65,11 @@
 
 **Interfaces:**
 - App startup invokes the existing download use case with `UnmeteredOnly` after Koin starts, using the existing application scope.
-- `LibraryScreen` and `EmptyStateScreen` consume `TtsModelStatus` and an `onDownloadOverMobileData` callback; both render the same banner.
+- `LibraryScreen` and `EmptyStateScreen` consume `TtsModelStatus` and the download/notification callbacks; both render the same banner, including the permission-gated notification action during active setup.
 - The empty state import CTA is labeled “Import Anki Deck” and appears directly after the banner.
 
 - [x] Start the idempotent unmetered download from `FariApplication` and remove the deck-dependent, notification-permission-gated auto-start from `LibraryRoute`.
-- [x] Render waiting, progress, preparing, and failure states through the shared banner at the top of both library states; connect explicit mobile-data actions to `AnyConnectedNetwork` and failed setup retries to `UnmeteredOnly`.
+- [x] Render waiting, progress, preparing, and failure states through the shared banner at the top of both library states; connect explicit mobile-data actions to `AnyConnectedNetwork`, failed setup retries to `UnmeteredOnly`, and the Android 13+ notification-permission action to the runtime prompt.
 - [x] Compile affected modules: `./gradlew :app:compileDebugKotlin :feature:library:compileDebugKotlin :feature:study:compileDebugKotlin` (expected: `BUILD SUCCESSFUL`).
 - [x] Commit as `feat: start TTS install after app launch`.
 

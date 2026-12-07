@@ -4,13 +4,25 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -25,6 +37,8 @@ internal fun TtsModelProgressBanner(
     status: TtsModelStatus,
     onDownloadOverMobileData: () -> Unit,
     onRetrySetup: () -> Unit,
+    showNotificationPermissionAction: Boolean,
+    onRequestNotificationPermission: () -> Unit,
 ) {
     when (status) {
         TtsModelStatus.WaitingForWifi -> StatusBanner(
@@ -42,8 +56,18 @@ internal fun TtsModelProgressBanner(
             secondaryAction = "Download over mobile data",
             onSecondaryAction = onDownloadOverMobileData,
         )
-        is TtsModelStatus.Downloading -> ProgressBanner("Downloading", status.progress)
-        is TtsModelStatus.Preparing -> ProgressBanner("Preparing", status.progress)
+        is TtsModelStatus.Downloading -> ProgressBanner(
+            stage = "Downloading",
+            progress = status.progress,
+            showNotificationPermissionAction = showNotificationPermissionAction,
+            onRequestNotificationPermission = onRequestNotificationPermission,
+        )
+        is TtsModelStatus.Preparing -> ProgressBanner(
+            stage = "Preparing",
+            progress = status.progress,
+            showNotificationPermissionAction = showNotificationPermissionAction,
+            onRequestNotificationPermission = onRequestNotificationPermission,
+        )
         TtsModelStatus.Missing,
         TtsModelStatus.Ready -> Unit
     }
@@ -79,32 +103,60 @@ private fun StatusBanner(
 }
 
 @Composable
-private fun ProgressBanner(stage: String, progress: Float?) {
+private fun ProgressBanner(
+    stage: String,
+    progress: Float?,
+    showNotificationPermissionAction: Boolean,
+    onRequestNotificationPermission: () -> Unit,
+) {
     val progressText = progress?.let { "${(it * 100).toInt()}%" }
     BannerCard {
-        Row(
+        Column(
             Modifier.fillMaxWidth().padding(FariDimensions.space16),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(FariDimensions.space12),
         ) {
-            if (progress == null) {
-                CircularProgressIndicator(Modifier.size(FariDimensions.iconSmall), strokeWidth = FariDimensions.space2)
-            } else {
-                CircularProgressIndicator(
-                    progress = { progress },
-                    modifier = Modifier.size(FariDimensions.iconSmall),
-                    strokeWidth = FariDimensions.space2,
-                )
-            }
-            Column(
-                Modifier.weight(1f).padding(start = FariDimensions.space12),
-                verticalArrangement = Arrangement.spacedBy(FariDimensions.space4),
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Setting up voice model", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
-                Text(
-                    if (progressText == null) "$stage voice model…" else "$stage voice model · $progressText",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelMedium,
-                )
+                if (progress == null) {
+                    CircularProgressIndicator(Modifier.size(FariDimensions.iconLarge), strokeWidth = FariDimensions.space2)
+                } else {
+                    CircularProgressIndicator(
+                        progress = { progress },
+                        modifier = Modifier.size(FariDimensions.iconLarge),
+                        strokeWidth = FariDimensions.space2,
+                    )
+                }
+                Column(
+                    Modifier.weight(1f).padding(start = FariDimensions.space12),
+                    verticalArrangement = Arrangement.spacedBy(FariDimensions.space4),
+                ) {
+                    Text("Setting up voice model", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        if (progressText == null) "$stage voice model…" else "$stage voice model · $progressText",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+            if (showNotificationPermissionAction) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                FilledTonalButton(
+                    onClick = onRequestNotificationPermission,
+                    modifier = Modifier.fillMaxWidth().height(FariDimensions.importButtonHeight),
+                    shape = CircleShape,
+                    contentPadding = PaddingValues(horizontal = FariDimensions.space16),
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.tertiary,
+                    ),
+                ) {
+                    Icon(Icons.Outlined.NotificationsActive, contentDescription = null)
+                    Spacer(Modifier.width(FariDimensions.space8))
+                    Text("Notify me when completed", modifier = Modifier.weight(1f))
+                    Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null)
+                }
             }
         }
     }

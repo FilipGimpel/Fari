@@ -1,6 +1,11 @@
 package com.gimpel.fari.feature.library.presentation
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -32,8 +37,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gimpel.fari.core.designsystem.FariDimensions
@@ -60,6 +69,18 @@ fun LibraryRoute(
     scannerAvailable: Boolean,
     onScan: () -> Unit,
 ) {
+    val context = LocalContext.current
+    var notificationPermissionGranted by remember(context) {
+        mutableStateOf(
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED,
+        )
+    }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        notificationPermissionGranted = granted
+    }
     val viewModel: LibraryViewModel = koinViewModel()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val observeTtsModelStatus: ObserveTtsModelStatusUseCase = koinInject()
@@ -78,6 +99,8 @@ fun LibraryRoute(
             }
         }
     }
+    val showNotificationPermissionAction =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !notificationPermissionGranted
     LibraryScreen(
         state = state,
         ttsModelStatus = modelStatus,
@@ -91,6 +114,12 @@ fun LibraryRoute(
         },
         onRetryTtsModel = {
             requestTtsModelDownload(TtsModelDownloadPolicy.UnmeteredOnly)
+        },
+        showNotificationPermissionAction = showNotificationPermissionAction,
+        onRequestNotificationPermission = {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !notificationPermissionGranted) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
         },
     )
 }
@@ -106,6 +135,8 @@ fun LibraryScreen(
     onScan: () -> Unit,
     onDownloadOverMobileData: () -> Unit = {},
     onRetryTtsModel: () -> Unit = {},
+    showNotificationPermissionAction: Boolean = false,
+    onRequestNotificationPermission: () -> Unit = {},
 ) {
     val showScanAction = shouldShowScanAction(state, scannerAvailable)
     when {
@@ -115,6 +146,8 @@ fun LibraryScreen(
             ttsModelStatus = ttsModelStatus,
             onDownloadOverMobileData = onDownloadOverMobileData,
             onRetryTtsModel = onRetryTtsModel,
+            showNotificationPermissionAction = showNotificationPermissionAction,
+            onRequestNotificationPermission = onRequestNotificationPermission,
             onImportClick = onImport,
             scannerAvailable = showScanAction,
             onScan = onScan,
@@ -129,6 +162,8 @@ fun LibraryScreen(
             onScan = onScan,
             onDownloadOverMobileData = onDownloadOverMobileData,
             onRetryTtsModel = onRetryTtsModel,
+            showNotificationPermissionAction = showNotificationPermissionAction,
+            onRequestNotificationPermission = onRequestNotificationPermission,
         )
     }
     state.editingDeckId?.let { deckId ->
@@ -175,6 +210,8 @@ private fun ImportedLibraryScreen(
     onScan: () -> Unit,
     onDownloadOverMobileData: () -> Unit,
     onRetryTtsModel: () -> Unit,
+    showNotificationPermissionAction: Boolean,
+    onRequestNotificationPermission: () -> Unit,
 ) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -200,7 +237,13 @@ private fun ImportedLibraryScreen(
             Modifier.fillMaxSize().padding(padding).navigationBarsPadding().padding(FariDimensions.space20),
             verticalArrangement = Arrangement.spacedBy(FariDimensions.space12),
         ) {
-            TtsModelProgressBanner(ttsModelStatus, onDownloadOverMobileData, onRetryTtsModel)
+            TtsModelProgressBanner(
+                status = ttsModelStatus,
+                onDownloadOverMobileData = onDownloadOverMobileData,
+                onRetrySetup = onRetryTtsModel,
+                showNotificationPermissionAction = showNotificationPermissionAction,
+                onRequestNotificationPermission = onRequestNotificationPermission,
+            )
             Column(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(FariDimensions.space12),

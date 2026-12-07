@@ -61,6 +61,8 @@ fun EmptyStateScreen(
     ttsModelStatus: TtsModelStatus = TtsModelStatus.Ready,
     onDownloadOverMobileData: () -> Unit = {},
     onRetryTtsModel: () -> Unit = {},
+    showNotificationPermissionAction: Boolean = false,
+    onRequestNotificationPermission: () -> Unit = {},
     scannerAvailable: Boolean = false,
     onScan: () -> Unit = {},
 ) {
@@ -103,6 +105,8 @@ fun EmptyStateScreen(
                 status = ttsModelStatus,
                 onDownloadOverMobileData = onDownloadOverMobileData,
                 onRetrySetup = onRetryTtsModel,
+                showNotificationPermissionAction = showNotificationPermissionAction,
+                onRequestNotificationPermission = onRequestNotificationPermission,
             )
             Button(
                 onClick = onImportClick,
