@@ -60,6 +60,7 @@ fun EmptyStateScreen(
     onImportClick: () -> Unit = {},
     ttsModelStatus: TtsModelStatus = TtsModelStatus.Ready,
     onDownloadOverMobileData: () -> Unit = {},
+    onRetryTtsModel: () -> Unit = {},
     scannerAvailable: Boolean = false,
     onScan: () -> Unit = {},
 ) {
@@ -101,6 +102,7 @@ fun EmptyStateScreen(
             TtsModelProgressBanner(
                 status = ttsModelStatus,
                 onDownloadOverMobileData = onDownloadOverMobileData,
+                onRetrySetup = onRetryTtsModel,
             )
             Button(
                 onClick = onImportClick,

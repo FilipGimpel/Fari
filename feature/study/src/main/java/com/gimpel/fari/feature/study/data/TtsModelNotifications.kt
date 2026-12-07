@@ -130,7 +130,7 @@ object TtsModelNotifications {
                 .setCategory(NotificationCompat.CATEGORY_ERROR)
                 .setAutoCancel(true)
                 .setContentIntent(appPendingIntent(context))
-                .addAction(R.drawable.ic_retry, "Retry", retryIntent)
+                .addAction(R.drawable.ic_retry, "Retry on Wi-Fi", retryIntent)
                 .build(),
         )
     }
@@ -157,7 +157,7 @@ class RetryKokoroModelReceiver : BroadcastReceiver() {
         NotificationManagerCompat.from(context).cancel(TtsModelNotifications.RESULT_NOTIFICATION_ID)
         InstallKokoroModelWork.enqueue(
             context,
-            TtsModelDownloadPolicy.AnyConnectedNetwork,
+            TtsModelDownloadPolicy.UnmeteredOnly,
             ExistingWorkPolicy.REPLACE,
         )
     }

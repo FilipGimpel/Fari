@@ -67,10 +67,10 @@ fun LibraryRoute(
     val applicationScope: CoroutineScope = koinInject(named("applicationScope"))
     val ttsModelStatus = observeTtsModelStatus()
     val modelStatus by ttsModelStatus.collectAsStateWithLifecycle()
-    val startTtsModelDownload: () -> Unit = {
+    val requestTtsModelDownload: (TtsModelDownloadPolicy) -> Unit = { policy ->
         applicationScope.launch {
             try {
-                downloadTtsModel(TtsModelDownloadPolicy.AnyConnectedNetwork)
+                downloadTtsModel(policy)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -86,7 +86,12 @@ fun LibraryRoute(
         onAction = viewModel::onAction,
         scannerAvailable = scannerAvailable,
         onScan = onScan,
-        onDownloadOverMobileData = startTtsModelDownload,
+        onDownloadOverMobileData = {
+            requestTtsModelDownload(TtsModelDownloadPolicy.AnyConnectedNetwork)
+        },
+        onRetryTtsModel = {
+            requestTtsModelDownload(TtsModelDownloadPolicy.UnmeteredOnly)
+        },
     )
 }
 
@@ -100,6 +105,7 @@ fun LibraryScreen(
     scannerAvailable: Boolean,
     onScan: () -> Unit,
     onDownloadOverMobileData: () -> Unit = {},
+    onRetryTtsModel: () -> Unit = {},
 ) {
     val showScanAction = shouldShowScanAction(state, scannerAvailable)
     when {
@@ -108,6 +114,7 @@ fun LibraryScreen(
         state.decks.isEmpty() -> EmptyStateScreen(
             ttsModelStatus = ttsModelStatus,
             onDownloadOverMobileData = onDownloadOverMobileData,
+            onRetryTtsModel = onRetryTtsModel,
             onImportClick = onImport,
             scannerAvailable = showScanAction,
             onScan = onScan,
@@ -121,6 +128,7 @@ fun LibraryScreen(
             scannerAvailable = showScanAction,
             onScan = onScan,
             onDownloadOverMobileData = onDownloadOverMobileData,
+            onRetryTtsModel = onRetryTtsModel,
         )
     }
     state.editingDeckId?.let { deckId ->
@@ -166,6 +174,7 @@ private fun ImportedLibraryScreen(
     scannerAvailable: Boolean,
     onScan: () -> Unit,
     onDownloadOverMobileData: () -> Unit,
+    onRetryTtsModel: () -> Unit,
 ) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -191,7 +200,7 @@ private fun ImportedLibraryScreen(
             Modifier.fillMaxSize().padding(padding).navigationBarsPadding().padding(FariDimensions.space20),
             verticalArrangement = Arrangement.spacedBy(FariDimensions.space12),
         ) {
-            TtsModelProgressBanner(ttsModelStatus, onDownloadOverMobileData)
+            TtsModelProgressBanner(ttsModelStatus, onDownloadOverMobileData, onRetryTtsModel)
             Column(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(FariDimensions.space12),

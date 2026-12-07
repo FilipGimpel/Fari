@@ -24,6 +24,7 @@ import com.gimpel.fari.core.domain.model.TtsModelStatus
 internal fun TtsModelProgressBanner(
     status: TtsModelStatus,
     onDownloadOverMobileData: () -> Unit,
+    onRetrySetup: () -> Unit,
 ) {
     when (status) {
         TtsModelStatus.WaitingForWifi -> StatusBanner(
@@ -36,8 +37,10 @@ internal fun TtsModelProgressBanner(
             title = "Voice model setup failed",
             detail = status.message,
             action = "Retry setup",
-            onAction = onDownloadOverMobileData,
+            onAction = onRetrySetup,
             isError = true,
+            secondaryAction = "Download over mobile data",
+            onSecondaryAction = onDownloadOverMobileData,
         )
         is TtsModelStatus.Downloading -> ProgressBanner("Downloading", status.progress)
         is TtsModelStatus.Preparing -> ProgressBanner("Preparing", status.progress)
@@ -53,6 +56,8 @@ private fun StatusBanner(
     action: String,
     onAction: () -> Unit,
     isError: Boolean = false,
+    secondaryAction: String? = null,
+    onSecondaryAction: () -> Unit = {},
 ) {
     BannerCard {
         Column(
@@ -66,6 +71,9 @@ private fun StatusBanner(
             )
             Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
             TextButton(onClick = onAction) { Text(action) }
+            secondaryAction?.let { label ->
+                TextButton(onClick = onSecondaryAction) { Text(label) }
+            }
         }
     }
 }

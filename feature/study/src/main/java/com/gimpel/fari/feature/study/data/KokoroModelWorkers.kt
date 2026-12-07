@@ -40,6 +40,15 @@ internal object InstallKokoroModelWork {
             ?.let { RUN_TAG_PREFIX + it }
     }
 
+    fun currentRunInfos(context: Context, workInfos: List<androidx.work.WorkInfo>): List<androidx.work.WorkInfo> {
+        val activeRunTag = workInfos.asSequence()
+            .filter { !it.state.isFinished }
+            .flatMap { it.tags.asSequence() }
+            .firstOrNull { it.startsWith(RUN_TAG_PREFIX) }
+        val runTag = activeRunTag ?: currentRunTag(context)
+        return if (runTag == null) emptyList() else workInfos.filter { runTag in it.tags }
+    }
+
     fun enqueue(
         context: Context,
         downloadPolicy: TtsModelDownloadPolicy,

@@ -46,24 +46,34 @@ internal class KokoroModelStore(
             mutableStatus.value = TtsModelStatus.Ready
             return@withLock
         }
-        if (mutableStatus.value is TtsModelStatus.Downloading || mutableStatus.value is TtsModelStatus.Preparing) {
-            return@withLock
-        }
-        val workPolicy = when (policy) {
-            TtsModelDownloadPolicy.UnmeteredOnly -> ExistingWorkPolicy.KEEP
-            TtsModelDownloadPolicy.AnyConnectedNetwork -> ExistingWorkPolicy.REPLACE
-        }
-        if (policy == TtsModelDownloadPolicy.UnmeteredOnly &&
-            mutableStatus.value is TtsModelStatus.WaitingForWifi
+        if (policy == TtsModelDownloadPolicy.AnyConnectedNetwork &&
+            (mutableStatus.value is TtsModelStatus.Downloading || mutableStatus.value is TtsModelStatus.Preparing)
         ) {
             return@withLock
         }
-        if (workPolicy == ExistingWorkPolicy.KEEP) {
-            val workInfos = workManager.getWorkInfosForUniqueWorkFlow(InstallKokoroModelWork.WORK_NAME).first()
-            if (workInfos.any { !it.state.isFinished }) {
-                mutableStatus.value = statusFor(workInfos)
-                return@withLock
-            }
+        val workInfos = workManager.getWorkInfosForUniqueWorkFlow(InstallKokoroModelWork.WORK_NAME).first()
+        val currentRun = InstallKokoroModelWork.currentRunInfos(appContext, workInfos)
+        val activeDownload = currentRun
+            .firstOrNull { InstallKokoroModelWork.DOWNLOAD_TAG in it.tags }
+            ?.takeIf { !it.state.isFinished }
+        val replaceLegacyDownload = policy == TtsModelDownloadPolicy.UnmeteredOnly &&
+            activeDownload?.constraints?.requiredNetworkType == NetworkType.NOT_REQUIRED
+        val hasUnfinishedInstall = currentRun.any { !it.state.isFinished }
+
+        if (policy == TtsModelDownloadPolicy.UnmeteredOnly &&
+            mutableStatus.value is TtsModelStatus.WaitingForWifi && !replaceLegacyDownload
+        ) {
+            return@withLock
+        }
+        if (policy == TtsModelDownloadPolicy.UnmeteredOnly && hasUnfinishedInstall && !replaceLegacyDownload) {
+            mutableStatus.value = statusFor(workInfos)
+            return@withLock
+        }
+
+        val workPolicy = when {
+            replaceLegacyDownload -> ExistingWorkPolicy.REPLACE
+            policy == TtsModelDownloadPolicy.UnmeteredOnly -> ExistingWorkPolicy.KEEP
+            else -> ExistingWorkPolicy.REPLACE
         }
         mutableStatus.value = TtsModelStatus.Downloading(progress = null)
         try {
@@ -86,8 +96,7 @@ internal class KokoroModelStore(
 
     private fun statusFor(workInfos: List<WorkInfo>): TtsModelStatus {
         if (KokoroModelFiles.isInstalled(appContext)) return TtsModelStatus.Ready
-        val runTag = InstallKokoroModelWork.currentRunTag(appContext)
-        val currentRun = if (runTag == null) emptyList() else workInfos.filter { runTag in it.tags }
+        val currentRun = InstallKokoroModelWork.currentRunInfos(appContext, workInfos)
         if (currentRun.isEmpty()) {
             return mutableStatus.value.takeIf {
                 it is TtsModelStatus.Downloading || it is TtsModelStatus.Preparing || it is TtsModelStatus.Failed
