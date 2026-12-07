@@ -1,0 +1,29 @@
+# TTS Startup Download Design
+
+## Intent
+
+Start installing the offline voice engine as soon as the app opens while keeping deck import usable and avoiding cellular data unless the user explicitly opts in.
+
+## Goals and constraints
+
+- Schedule the existing TTS install work at app startup with an unmetered network constraint. WorkManager keeps the request queued until an unmetered connection is available.
+- Show one nonblocking TTS banner at the top of both empty and populated library states. While waiting, show “Offline voice engine required (400 MB)”, “Waiting for Wi-Fi to download.”, and a “Download over mobile data” action.
+- Keep “Import Anki Deck” immediately below the banner and available while the engine is waiting or downloading.
+- Allow the explicit mobile-data action, and existing user-initiated study setup, to enqueue work on any connected network.
+- Keep the domain policy framework-free and translate it to WorkManager constraints in the TTS data layer.
+- Do not change or migrate the database.
+
+## Approaches
+
+- **Selected — WorkManager network constraints:** enqueue unique startup work with `UNMETERED`; the banner can opt in by replacing it with work requiring `CONNECTED`. This persists the Wi-Fi wait and reuses the existing install pipeline.
+- **Not selected — app connectivity callback:** wait in app code and start work on a network change. This adds lifecycle handling and does not persist the wait as naturally.
+
+## Design
+
+The app composition root starts the existing download use case after Koin initialization, using an unmetered-only policy and a non-destructive unique-work policy. The TTS domain adds a Wi-Fi-waiting status and a pure Kotlin download-network policy. The WorkManager repository maps those policies to `UNMETERED` and `CONNECTED` constraints and maps an enqueued unmetered request to the waiting status.
+
+The library feature renders the same progress/waiting/failure banner above both empty and populated content. Its mobile-data action requests the connected-network policy. The startup flow does not request notification permission or block navigation. The import action appears directly after the banner on the empty state.
+
+## Out of scope
+
+Database changes, changing the model files, or changing the study flow beyond preserving its existing manual download action.

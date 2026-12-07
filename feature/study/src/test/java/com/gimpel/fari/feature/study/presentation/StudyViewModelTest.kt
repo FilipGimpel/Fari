@@ -4,6 +4,7 @@ import com.gimpel.fari.core.domain.model.DeckPlaybackSettings
 import com.gimpel.fari.core.domain.model.ImportDeck
 import com.gimpel.fari.core.domain.model.StudyCard
 import com.gimpel.fari.core.domain.model.StudyDeck
+import com.gimpel.fari.core.domain.model.TtsModelDownloadPolicy
 import com.gimpel.fari.core.domain.model.TtsModelStatus
 import com.gimpel.fari.core.domain.repository.DeckRepository
 import com.gimpel.fari.feature.study.domain.CreateStudySessionUseCase
@@ -265,7 +266,9 @@ class StudyViewModelTest {
     private class FakeTtsModelRepository(initialStatus: TtsModelStatus) : TtsModelRepository {
         private val mutableStatus = MutableStateFlow(initialStatus)
         override val status: StateFlow<TtsModelStatus> = mutableStatus
-        override suspend fun download() { mutableStatus.value = TtsModelStatus.Ready }
+        override suspend fun download(policy: TtsModelDownloadPolicy) {
+            mutableStatus.value = TtsModelStatus.Ready
+        }
         fun setStatus(status: TtsModelStatus) { mutableStatus.value = status }
     }
 

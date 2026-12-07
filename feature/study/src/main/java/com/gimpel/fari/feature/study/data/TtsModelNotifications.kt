@@ -15,6 +15,7 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkManager
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
+import com.gimpel.fari.core.domain.model.TtsModelDownloadPolicy
 import com.gimpel.fari.feature.study.R
 
 object TtsModelNotifications {
@@ -154,6 +155,10 @@ object TtsModelNotifications {
 class RetryKokoroModelReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         NotificationManagerCompat.from(context).cancel(TtsModelNotifications.RESULT_NOTIFICATION_ID)
-        InstallKokoroModelWork.enqueue(context, ExistingWorkPolicy.REPLACE)
+        InstallKokoroModelWork.enqueue(
+            context,
+            TtsModelDownloadPolicy.AnyConnectedNetwork,
+            ExistingWorkPolicy.REPLACE,
+        )
     }
 }

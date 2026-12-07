@@ -1,9 +1,12 @@
 package com.gimpel.fari.feature.study.data
 
 import android.content.Context
+import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
+import com.gimpel.fari.core.domain.model.TtsModelDownloadPolicy
 import java.io.File
 import java.util.UUID
 
@@ -37,8 +40,13 @@ internal object InstallKokoroModelWork {
             ?.let { RUN_TAG_PREFIX + it }
     }
 
-    fun enqueue(context: Context, existingWorkPolicy: ExistingWorkPolicy) {
+    fun enqueue(
+        context: Context,
+        downloadPolicy: TtsModelDownloadPolicy,
+        existingWorkPolicy: ExistingWorkPolicy,
+    ) {
         val appContext = context.applicationContext
+        val workManager = WorkManager.getInstance(appContext)
         val runId = UUID.randomUUID().toString()
         val runTag = RUN_TAG_PREFIX + runId
 
@@ -47,6 +55,11 @@ internal object InstallKokoroModelWork {
         runFile.writeText(runId)
 
         val download = OneTimeWorkRequestBuilder<KokoroDownloadWorker>()
+            .setConstraints(
+                Constraints.Builder()
+                    .setRequiredNetworkType(downloadPolicy.toWorkManagerNetworkType())
+                    .build(),
+            )
             .addTag(DOWNLOAD_TAG)
             .addTag(runTag)
             .build()
@@ -56,8 +69,7 @@ internal object InstallKokoroModelWork {
             .build()
 
         try {
-            WorkManager.getInstance(appContext)
-                .beginUniqueWork(WORK_NAME, existingWorkPolicy, download)
+            workManager.beginUniqueWork(WORK_NAME, existingWorkPolicy, download)
                 .then(preparing)
                 .enqueue()
         } catch (e: Exception) {
@@ -67,6 +79,11 @@ internal object InstallKokoroModelWork {
     }
 
     private fun runIdFile(context: Context) = File(context.noBackupFilesDir, RUN_ID_FILE_PATH)
+
+    private fun TtsModelDownloadPolicy.toWorkManagerNetworkType(): NetworkType = when (this) {
+        TtsModelDownloadPolicy.UnmeteredOnly -> NetworkType.UNMETERED
+        TtsModelDownloadPolicy.AnyConnectedNetwork -> NetworkType.CONNECTED
+    }
 
     private fun File.ensureParentDirectory() {
         val parent = parentFile
