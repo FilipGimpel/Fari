@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -28,7 +27,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -47,8 +45,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gimpel.fari.core.designsystem.FariDimensions
 import com.gimpel.fari.core.designsystem.FariTheme
-import com.gimpel.fari.core.domain.model.DeckSummary
 import com.gimpel.fari.core.domain.model.CardOrder
+import com.gimpel.fari.core.domain.model.DeckSummary
 import com.gimpel.fari.core.domain.model.SideOrder
 import com.gimpel.fari.core.domain.model.SupportedSpeechLanguages
 import com.gimpel.fari.core.domain.model.TtsModelDownloadPolicy
@@ -199,7 +197,6 @@ private fun LibraryError(message: String, onRetry: () -> Unit) {
 }
 
 @Composable
-@OptIn(ExperimentalMaterial3Api::class)
 private fun ImportedLibraryScreen(
     decks: List<DeckSummary>,
     ttsModelStatus: TtsModelStatus,
@@ -340,9 +337,9 @@ private fun LibraryPreviewContent(darkTheme: Boolean) {
             state = LibraryUiState(
                 isLoading = false,
                 decks = listOf(
-                    DeckSummary("English — Everyday phrases", cardCount = 128, id = 1),
-                    DeckSummary("English — Food & cafés", cardCount = 76, id = 2),
-                    DeckSummary("Polish — First conversations", cardCount = 214, id = 3),
+                    DeckSummary("English - Everyday phrases", cardCount = 128, id = 1),
+                    DeckSummary("English - Food & cafés", cardCount = 76, id = 2),
+                    DeckSummary("Polish - First conversations", cardCount = 214, id = 3),
                 ),
             ),
             onImport = {},
