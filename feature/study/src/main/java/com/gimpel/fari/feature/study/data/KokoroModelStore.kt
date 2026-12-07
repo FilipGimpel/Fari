@@ -20,6 +20,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
+import timber.log.Timber
 
 internal class KokoroModelStore(
     context: Context,
@@ -83,9 +84,9 @@ internal class KokoroModelStore(
                 mutableStatus.value = statusFor(workInfos)
             }
         } catch (error: Exception) {
-            // TODO we should not show technical errors to users
-            val message = error.message?.takeIf(String::isNotBlank) ?: "Could not schedule voice model setup."
-            mutableStatus.value = TtsModelStatus.Failed(message)
+            val detail = error.message?.takeIf(String::isNotBlank) ?: "Unknown error"
+            Timber.e(error, "Could not schedule voice model setup: %s", detail)
+            mutableStatus.value = TtsModelStatus.Failed("Could not schedule voice model setup.")
             throw error
         }
     }
@@ -106,11 +107,11 @@ internal class KokoroModelStore(
 
         val failedWork = currentRun.firstOrNull { it.state == WorkInfo.State.FAILED }
         if (failedWork != null) {
-            // TODO we should not show technical errors to users
             val message = failedWork.outputData.getString(InstallKokoroModelWork.KEY_ERROR_MESSAGE)
                 ?.takeIf(String::isNotBlank)
                 ?: "The voice model could not be prepared."
-            return TtsModelStatus.Failed(message)
+            Timber.e("Voice model setup work failed: %s", message)
+            return TtsModelStatus.Failed("The voice model could not be prepared.")
         }
 
         val download = currentRun.firstOrNull { InstallKokoroModelWork.DOWNLOAD_TAG in it.tags }
