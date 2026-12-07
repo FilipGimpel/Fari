@@ -51,10 +51,10 @@ import com.gimpel.fari.core.designsystem.FariTheme
 import com.gimpel.fari.core.domain.model.StudyCard
 import com.gimpel.fari.core.domain.model.StudyDeck
 import com.gimpel.fari.core.domain.model.SupportedSpeechLanguages
+import com.gimpel.fari.core.domain.model.TtsModelStatus
 import com.gimpel.fari.feature.study.domain.StudySession
 import com.gimpel.fari.feature.study.domain.StudySide
 import com.gimpel.fari.feature.study.domain.StudyStep
-import com.gimpel.fari.feature.study.domain.TtsModelStatus
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -167,18 +167,20 @@ private fun ModelSetupContent(
         TextButton(onClick = { uriHandler.openUri(MODEL_LICENSE_URL) }) { Text("Read model license") }
         when (status) {
             is TtsModelStatus.Downloading -> {
-                if (status.progress == null) CircularProgressIndicator()
-                else CircularProgressIndicator(progress = { status.progress })
+                val progress = status.progress
+                if (progress == null) CircularProgressIndicator()
+                else CircularProgressIndicator(progress = { progress })
                 Text(
-                    status.progress?.let { "Downloading ${(it * 100).toInt()}%" } ?: "Downloading voice model…",
+                    progress?.let { "Downloading " + (it * 100).toInt() + "%" } ?: "Downloading voice model…",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             is TtsModelStatus.Preparing -> {
-                if (status.progress == null) CircularProgressIndicator()
-                else CircularProgressIndicator(progress = { status.progress })
+                val progress = status.progress
+                if (progress == null) CircularProgressIndicator()
+                else CircularProgressIndicator(progress = { progress })
                 Text(
-                    status.progress?.let { "Preparing ${(it * 100).toInt()}%" } ?: "Preparing voice model…",
+                    progress?.let { "Preparing " + (it * 100).toInt() + "%" } ?: "Preparing voice model…",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

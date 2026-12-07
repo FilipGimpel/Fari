@@ -3,14 +3,14 @@ package com.gimpel.fari.feature.study.di
 import com.gimpel.fari.feature.study.data.KokoroModelStore
 import com.gimpel.fari.feature.study.data.SherpaKokoroSpeechSynthesizer
 import com.gimpel.fari.feature.study.data.TtsAudioCache
-import com.gimpel.fari.feature.study.domain.DownloadTtsModelUseCase
 import com.gimpel.fari.feature.study.domain.CreateStudySessionUseCase
 import com.gimpel.fari.feature.study.domain.GetStudyDeckUseCase
-import com.gimpel.fari.feature.study.domain.ObserveTtsModelStatusUseCase
 import com.gimpel.fari.feature.study.domain.SpeakStudyTextUseCase
-import com.gimpel.fari.feature.study.domain.SpeechSynthesizer
-import com.gimpel.fari.feature.study.domain.TtsModelRepository
 import com.gimpel.fari.feature.study.presentation.StudyViewModel
+import com.gimpel.fari.feature.study.domain.SpeechSynthesizer
+import com.gimpel.fari.core.domain.repository.TtsModelRepository
+import com.gimpel.fari.core.domain.usecase.DownloadTtsModelUseCase
+import com.gimpel.fari.core.domain.usecase.ObserveTtsModelStatusUseCase
 import kotlinx.coroutines.CoroutineDispatcher
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.qualifier.named
@@ -37,8 +37,6 @@ val studyModule = module {
     }
     factory { GetStudyDeckUseCase(get()) }
     factory { CreateStudySessionUseCase() }
-    factory { ObserveTtsModelStatusUseCase(get()) }
-    factory { DownloadTtsModelUseCase(get()) }
     factory { SpeakStudyTextUseCase(get()) }
     viewModel { parameters ->
         StudyViewModel(
