@@ -18,7 +18,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -35,12 +34,7 @@ import com.gimpel.fari.feature.deckimport.presentation.DeckImportRoute
 import com.gimpel.fari.feature.library.presentation.LibraryRoute
 import com.gimpel.fari.feature.ocr.isOcrScannerAvailable
 import com.gimpel.fari.feature.ocr.presentation.OcrRoute
-import com.gimpel.fari.feature.study.domain.DownloadTtsModelUseCase
-import com.gimpel.fari.feature.study.domain.ObserveTtsModelStatusUseCase
 import com.gimpel.fari.feature.study.presentation.StudyRoute
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
-import org.koin.compose.koinInject
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -77,21 +71,6 @@ private enum class AppTab(
 
 @Composable
 fun AppNavigation() {
-    val observeTtsModelStatus: ObserveTtsModelStatusUseCase = koinInject()
-    val downloadTtsModel: DownloadTtsModelUseCase = koinInject()
-    val ttsModelStatus = observeTtsModelStatus()
-    val downloadScope = rememberCoroutineScope()
-    val startTtsModelDownload: () -> Unit = {
-        downloadScope.launch {
-            try {
-                downloadTtsModel()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                // Scheduling failures should not block the library.
-            }
-        }
-    }
     val sessionsBackStack = rememberNavBackStack(SessionsKey)
     val libraryBackStack = rememberNavBackStack(LibraryKey)
     val settingsBackStack = rememberNavBackStack(SettingsKey)
@@ -111,8 +90,6 @@ fun AppNavigation() {
                 onImport = { libraryBackStack.add(ImportKey) },
                 onDeckClick = { deckId -> libraryBackStack.add(StudyKey(deckId)) },
                 scannerAvailable = scannerAvailable,
-                ttsModelStatus = ttsModelStatus,
-                onDownloadTtsModel = startTtsModelDownload,
                 onScan = {
                     if (shouldPushOcrRoute(libraryBackStack)) libraryBackStack.add(OcrKey)
                 },

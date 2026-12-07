@@ -42,14 +42,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.gimpel.fari.core.designsystem.FariDimensions
 import com.gimpel.fari.core.designsystem.FariTheme
 import com.gimpel.fari.core.domain.model.DeckSummary
@@ -57,8 +59,15 @@ import com.gimpel.fari.core.domain.model.CardOrder
 import com.gimpel.fari.core.domain.model.SideOrder
 import com.gimpel.fari.core.domain.model.SupportedSpeechLanguages
 import com.gimpel.fari.core.domain.model.TtsModelStatus
-import kotlinx.coroutines.flow.StateFlow
+import com.gimpel.fari.core.domain.usecase.DownloadTtsModelUseCase
+import com.gimpel.fari.core.domain.usecase.ObserveTtsModelStatusUseCase
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.qualifier.named
 
 @Composable
 fun LibraryRoute(
@@ -66,17 +75,31 @@ fun LibraryRoute(
     onDeckClick: (Long) -> Unit,
     scannerAvailable: Boolean,
     onScan: () -> Unit,
-    ttsModelStatus: StateFlow<TtsModelStatus>,
-    onDownloadTtsModel: () -> Unit,
 ) {
     val viewModel: LibraryViewModel = koinViewModel()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val observeTtsModelStatus: ObserveTtsModelStatusUseCase = koinInject()
+    val downloadTtsModel: DownloadTtsModelUseCase = koinInject()
+    val applicationScope: CoroutineScope = koinInject(named("applicationScope"))
+    val ttsModelStatus = observeTtsModelStatus()
     val modelStatus by ttsModelStatus.collectAsStateWithLifecycle()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val context = LocalContext.current
+    val startTtsModelDownload: () -> Unit = {
+        applicationScope.launch {
+            try {
+                downloadTtsModel()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Scheduling failures are shown through the model status flow.
+            }
+        }
+    }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) {
-        onDownloadTtsModel()
+        startTtsModelDownload()
     }
     val requestPermissionOrDownload: () -> Unit = {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -84,23 +107,23 @@ fun LibraryRoute(
         ) {
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
-            onDownloadTtsModel()
+            startTtsModelDownload()
         }
     }
-    var isLibraryVisible by remember { mutableStateOf(false) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        isLibraryVisible = true
-    }
-    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
-        isLibraryVisible = false
-    }
+
     var hasRequestedAutomaticDownload by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(state.isLoading, state.decks.isNotEmpty(), modelStatus, isLibraryVisible) {
-        if (isLibraryVisible && !hasRequestedAutomaticDownload && !state.isLoading && state.decks.isNotEmpty() &&
-            modelStatus is TtsModelStatus.Missing
-        ) {
-            hasRequestedAutomaticDownload = true
-            requestPermissionOrDownload()
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            if (!hasRequestedAutomaticDownload) {
+                snapshotFlow {
+                    !state.isLoading &&
+                        state.decks.isNotEmpty() &&
+                        modelStatus is TtsModelStatus.Missing
+                }.first { shouldStartDownload -> shouldStartDownload }
+
+                hasRequestedAutomaticDownload = true
+                requestPermissionOrDownload()
+            }
         }
     }
     LibraryScreen(
@@ -111,7 +134,6 @@ fun LibraryRoute(
         onAction = viewModel::onAction,
         scannerAvailable = scannerAvailable,
         onScan = onScan,
-        onDownloadTtsModel = requestPermissionOrDownload,
     )
 }
 

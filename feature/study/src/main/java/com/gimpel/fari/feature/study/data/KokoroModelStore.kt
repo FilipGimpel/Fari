@@ -5,7 +5,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.gimpel.fari.core.domain.model.TtsModelStatus
-import com.gimpel.fari.feature.study.domain.TtsModelRepository
+import com.gimpel.fari.core.domain.repository.TtsModelRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob

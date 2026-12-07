@@ -60,7 +60,6 @@ dependencies {
     implementation(libs.androidx.navigation3.ui)
     implementation(platform(libs.koin.bom))
     implementation(libs.koin.android)
-    implementation(libs.koin.compose)
     implementation(libs.kotlinx.serialization.json)
 
     testImplementation(libs.junit)

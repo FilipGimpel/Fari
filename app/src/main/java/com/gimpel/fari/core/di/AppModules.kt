@@ -4,6 +4,8 @@ import com.gimpel.fari.core.data.local.DeckLocalDataSource
 import com.gimpel.fari.core.data.local.SqliteDeckLocalDataSource
 import com.gimpel.fari.core.data.repository.DeckRepositoryImpl
 import com.gimpel.fari.core.domain.repository.DeckRepository
+import com.gimpel.fari.core.domain.usecase.DownloadTtsModelUseCase
+import com.gimpel.fari.core.domain.usecase.ObserveTtsModelStatusUseCase
 import com.gimpel.fari.feature.deckimport.data.AndroidAnkiExportSource
 import com.gimpel.fari.feature.deckimport.data.AnkiTextParser
 import com.gimpel.fari.feature.deckimport.data.MlKitTextLanguageIdentifier
@@ -19,7 +21,9 @@ import com.gimpel.fari.feature.library.presentation.LibraryViewModel
 import com.gimpel.fari.feature.library.domain.UpdateDeckPlaybackSettingsUseCase
 import com.gimpel.fari.feature.ocr.di.ocrModule
 import com.gimpel.fari.feature.study.di.studyModule
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
@@ -37,12 +41,20 @@ private val dataModule = module {
     single<TextLanguageIdentifier> { MlKitTextLanguageIdentifier() }
 }
 
+private val applicationScopeModule = module {
+    single<CoroutineScope>(named("applicationScope")) {
+        CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    }
+}
+
 private val domainModule = module {
     factory { PrepareAnkiImportUseCase(get(), get(), get(named("defaultDispatcher"))) }
     factory { ConfirmDeckImportUseCase(get()) }
     factory { GetAvailableLanguagesUseCase() }
     factory { DetectLanguageUseCase(get()) }
     factory { UpdateDeckPlaybackSettingsUseCase(get()) }
+    factory { ObserveTtsModelStatusUseCase(get()) }
+    factory { DownloadTtsModelUseCase(get()) }
 }
 
 private val presentationModule = module {
@@ -50,4 +62,4 @@ private val presentationModule = module {
     viewModel { LibraryViewModel(get(), get()) }
 }
 
-val appModules = listOf(dataModule, domainModule, presentationModule, ocrModule, studyModule)
+val appModules = listOf(applicationScopeModule, dataModule, domainModule, presentationModule, ocrModule, studyModule)

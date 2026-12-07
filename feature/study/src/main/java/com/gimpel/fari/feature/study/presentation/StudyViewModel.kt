@@ -7,9 +7,9 @@ import com.gimpel.fari.core.domain.model.StudyDeck
 import com.gimpel.fari.core.domain.model.SupportedSpeechLanguages
 import com.gimpel.fari.core.domain.model.TtsModelStatus
 import com.gimpel.fari.feature.study.domain.CreateStudySessionUseCase
-import com.gimpel.fari.feature.study.domain.DownloadTtsModelUseCase
+import com.gimpel.fari.core.domain.usecase.DownloadTtsModelUseCase
 import com.gimpel.fari.feature.study.domain.GetStudyDeckUseCase
-import com.gimpel.fari.feature.study.domain.ObserveTtsModelStatusUseCase
+import com.gimpel.fari.core.domain.usecase.ObserveTtsModelStatusUseCase
 import com.gimpel.fari.feature.study.domain.SpeakStudyTextUseCase
 import com.gimpel.fari.feature.study.domain.StudySession
 import com.gimpel.fari.feature.study.domain.StudySide

@@ -7,12 +7,12 @@ import com.gimpel.fari.core.domain.model.StudyDeck
 import com.gimpel.fari.core.domain.model.TtsModelStatus
 import com.gimpel.fari.core.domain.repository.DeckRepository
 import com.gimpel.fari.feature.study.domain.CreateStudySessionUseCase
-import com.gimpel.fari.feature.study.domain.DownloadTtsModelUseCase
+import com.gimpel.fari.core.domain.usecase.DownloadTtsModelUseCase
 import com.gimpel.fari.feature.study.domain.GetStudyDeckUseCase
-import com.gimpel.fari.feature.study.domain.ObserveTtsModelStatusUseCase
+import com.gimpel.fari.core.domain.usecase.ObserveTtsModelStatusUseCase
 import com.gimpel.fari.feature.study.domain.SpeakStudyTextUseCase
 import com.gimpel.fari.feature.study.domain.SpeechSynthesizer
-import com.gimpel.fari.feature.study.domain.TtsModelRepository
+import com.gimpel.fari.core.domain.repository.TtsModelRepository
 import com.gimpel.fari.testutil.MainDispatcherRule
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainCoroutineDispatcher
