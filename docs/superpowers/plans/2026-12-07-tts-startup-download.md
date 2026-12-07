@@ -65,10 +65,10 @@
 - `LibraryScreen` and `EmptyStateScreen` consume `TtsModelStatus` and an `onDownloadOverMobileData` callback; both render the same banner.
 - The empty state import CTA is labeled “Import Anki Deck” and appears directly after the banner.
 
-- [ ] Start the idempotent unmetered download from `FariApplication` and remove the deck-dependent, notification-permission-gated auto-start from `LibraryRoute`.
-- [ ] Render waiting, progress, preparing, and failure states through the shared banner at the top of both library states; connect the mobile-data button to `AnyConnectedNetwork`.
-- [ ] Compile affected modules: `./gradlew :app:compileDebugKotlin :feature:library:compileDebugKotlin :feature:study:compileDebugKotlin` (expected: `BUILD SUCCESSFUL`).
-- [ ] Commit as `feat: start TTS install after app launch`.
+- [x] Start the idempotent unmetered download from `FariApplication` and remove the deck-dependent, notification-permission-gated auto-start from `LibraryRoute`.
+- [x] Render waiting, progress, preparing, and failure states through the shared banner at the top of both library states; connect the mobile-data button to `AnyConnectedNetwork`.
+- [x] Compile affected modules: `./gradlew :app:compileDebugKotlin :feature:library:compileDebugKotlin :feature:study:compileDebugKotlin` (expected: `BUILD SUCCESSFUL`).
+- [x] Commit as `feat: start TTS install after app launch`.
 
 ### Task 3: Review and open the requested PR
 

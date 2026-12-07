@@ -49,6 +49,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.gimpel.fari.core.designsystem.FariColors
 import com.gimpel.fari.core.designsystem.FariDimensions
 import com.gimpel.fari.core.designsystem.FariTheme
+import com.gimpel.fari.core.domain.model.TtsModelStatus
 
 /** Empty library screen shown before the user imports their first deck. */
 @Composable
@@ -57,6 +58,8 @@ fun EmptyStateScreen(
     onAccountClick: () -> Unit = {},
     onHelpClick: () -> Unit = {},
     onImportClick: () -> Unit = {},
+    ttsModelStatus: TtsModelStatus = TtsModelStatus.Ready,
+    onDownloadOverMobileData: () -> Unit = {},
     scannerAvailable: Boolean = false,
     onScan: () -> Unit = {},
 ) {
@@ -91,73 +94,81 @@ fun EmptyStateScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
                 .padding(horizontal = FariDimensions.space20, vertical = FariDimensions.space12),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(FariDimensions.space16),
+            verticalArrangement = Arrangement.spacedBy(FariDimensions.space12),
         ) {
-            Card(
+            TtsModelProgressBanner(
+                status = ttsModelStatus,
+                onDownloadOverMobileData = onDownloadOverMobileData,
+            )
+            Button(
+                onClick = onImportClick,
+                shape = CircleShape,
                 modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                elevation = CardDefaults.cardElevation(defaultElevation = FariDimensions.cardElevation),
             ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(FariDimensions.space20),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                Icon(Icons.Outlined.Description, contentDescription = null, modifier = Modifier.size(FariDimensions.iconSmall))
+                Spacer(Modifier.width(FariDimensions.space9))
+                Text("Import Anki Deck", style = MaterialTheme.typography.labelLarge)
+            }
+            Column(
+                modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(FariDimensions.space16),
+            ) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    elevation = CardDefaults.cardElevation(defaultElevation = FariDimensions.cardElevation),
                 ) {
-                    AudioHeroGraphic(Modifier.size(width = FariDimensions.heroGraphicWidth, height = FariDimensions.heroGraphicHeight))
-                    Spacer(Modifier.height(FariDimensions.space10))
-                    Text(
-                        "Bring your cards to life",
-                        color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.headlineLarge,
-                        textAlign = TextAlign.Center,
-                    )
-                    Spacer(Modifier.height(FariDimensions.space8))
-                    Text(
-                        "Import your Anki sentences and listen to them anywhere.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyLarge,
-                        textAlign = TextAlign.Center,
-                    )
-                    Spacer(Modifier.height(FariDimensions.space20))
-                    Button(
-                        onClick = onImportClick,
-                        shape = CircleShape,
-                        modifier = Modifier.fillMaxWidth(),
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(FariDimensions.space20),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Icon(Icons.Outlined.Description, contentDescription = null, modifier = Modifier.size(FariDimensions.iconSmall))
-                        Spacer(Modifier.width(FariDimensions.space9))
-                        Text("Import from file", style = MaterialTheme.typography.labelLarge)
+                        AudioHeroGraphic(Modifier.size(width = FariDimensions.heroGraphicWidth, height = FariDimensions.heroGraphicHeight))
+                        Spacer(Modifier.height(FariDimensions.space10))
+                        Text(
+                            "Bring your cards to life",
+                            color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.headlineLarge,
+                            textAlign = TextAlign.Center,
+                        )
+                        Spacer(Modifier.height(FariDimensions.space8))
+                        Text(
+                            "Import your Anki sentences and listen to them anywhere.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyLarge,
+                            textAlign = TextAlign.Center,
+                        )
+                        TextButton(onClick = onHelpClick) {
+                            Text("How do I export from Anki? →", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelLarge)
+                        }
+                        Text(
+                            "Supports Anki text exports (.txt). Deck packages (.apkg) coming soon.",
+                            color = FariColors.subtleText,
+                            style = MaterialTheme.typography.bodySmall,
+                            textAlign = TextAlign.Center,
+                        )
                     }
-                    TextButton(onClick = onHelpClick) {
-                        Text("How do I export from Anki? →", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelLarge)
-                    }
-                    Text(
-                        "Supports Anki text exports (.txt). Deck packages (.apkg) coming soon.",
-                        color = FariColors.subtleText,
-                        style = MaterialTheme.typography.bodySmall,
-                        textAlign = TextAlign.Center,
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(FariDimensions.space12), modifier = Modifier.fillMaxWidth()) {
+                    FeatureCard(
+                        modifier = Modifier.weight(1f),
+                        icon = Icons.Outlined.Headphones,
+                        title = "Eyes-Free Mode",
+                        subtitle = "Audio prompts play automatically on your walks.",
+                        iconBackground = FariColors.featureGreenContainer,
+                    )
+                    FeatureCard(
+                        modifier = Modifier.weight(1f),
+                        icon = Icons.Outlined.Equalizer,
+                        title = "Spaced Recall",
+                        subtitle = "Tap earbud stems or screen to rate retention.",
+                        iconBackground = FariColors.featureWarmContainer,
                     )
                 }
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(FariDimensions.space12), modifier = Modifier.fillMaxWidth()) {
-                FeatureCard(
-                    modifier = Modifier.weight(1f),
-                    icon = Icons.Outlined.Headphones,
-                    title = "Eyes-Free Mode",
-                    subtitle = "Audio prompts play automatically on your walks.",
-                    iconBackground = FariColors.featureGreenContainer,
-                )
-                FeatureCard(
-                    modifier = Modifier.weight(1f),
-                    icon = Icons.Outlined.Equalizer,
-                    title = "Spaced Recall",
-                    subtitle = "Tap earbud stems or screen to rate retention.",
-                    iconBackground = FariColors.featureWarmContainer,
-                )
             }
         }
     }
