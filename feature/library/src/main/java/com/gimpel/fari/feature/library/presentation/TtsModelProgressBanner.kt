@@ -152,7 +152,7 @@ private fun ProgressBanner(
                     onClick = onRequestNotificationPermission,
                     modifier = Modifier.fillMaxWidth(),
                     shape = CircleShape,
-                    contentPadding = PaddingValues(horizontal = FariDimensions.space12),
+                    contentPadding = PaddingValues(horizontal = FariDimensions.space20),
                     colors = ButtonDefaults.filledTonalButtonColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         contentColor = MaterialTheme.colorScheme.tertiary,
@@ -169,7 +169,7 @@ private fun ProgressBanner(
 @Composable
 private fun BannerCard(content: @Composable ColumnScope.() -> Unit) {
     Card(
-        modifier = Modifier.fillMaxWidth().border(FariDimensions.borderWidth, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.medium),
+        modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         elevation = CardDefaults.cardElevation(defaultElevation = FariDimensions.cardElevation),
