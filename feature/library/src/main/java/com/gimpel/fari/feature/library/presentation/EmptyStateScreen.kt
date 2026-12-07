@@ -108,15 +108,7 @@ fun EmptyStateScreen(
                 showNotificationPermissionAction = showNotificationPermissionAction,
                 onRequestNotificationPermission = onRequestNotificationPermission,
             )
-            Button(
-                onClick = onImportClick,
-                shape = CircleShape,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Icon(Icons.Outlined.Description, contentDescription = null, modifier = Modifier.size(FariDimensions.iconSmall))
-                Spacer(Modifier.width(FariDimensions.space9))
-                Text("Import Anki Deck", style = MaterialTheme.typography.labelLarge)
-            }
+
             Column(
                 modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -147,6 +139,16 @@ fun EmptyStateScreen(
                             style = MaterialTheme.typography.bodyLarge,
                             textAlign = TextAlign.Center,
                         )
+                        Spacer(Modifier.height(FariDimensions.space8))
+                        Button(
+                            onClick = onImportClick,
+                            shape = CircleShape,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Icon(Icons.Outlined.Description, contentDescription = null, modifier = Modifier.size(FariDimensions.iconSmall))
+                            Spacer(Modifier.width(FariDimensions.space9))
+                            Text("Import Anki Deck", style = MaterialTheme.typography.labelLarge)
+                        }
                         TextButton(onClick = onHelpClick) {
                             Text("How do I export from Anki? →", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelLarge)
                         }
