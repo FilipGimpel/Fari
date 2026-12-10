@@ -6,6 +6,8 @@ import com.gimpel.fari.feature.study.data.TtsAudioCache
 import com.gimpel.fari.feature.study.domain.CreateStudySessionUseCase
 import com.gimpel.fari.feature.study.domain.GetStudyDeckUseCase
 import com.gimpel.fari.feature.study.domain.SpeakStudyTextUseCase
+import com.gimpel.fari.feature.study.domain.GenerateStudyDeckAudioUseCase
+import com.gimpel.fari.feature.study.domain.SpeechAudioGenerator
 import com.gimpel.fari.feature.study.presentation.StudyViewModel
 import com.gimpel.fari.feature.study.domain.SpeechSynthesizer
 import com.gimpel.fari.core.domain.repository.TtsModelRepository
@@ -35,6 +37,15 @@ val studyModule = module {
             playbackDispatcher = get<CoroutineDispatcher>(named("ioDispatcher")),
         )
     }
+    factory<SpeechAudioGenerator> {
+        SherpaKokoroSpeechSynthesizer(
+            modelStore = get(),
+            audioCache = get(),
+            workerDispatcher = get<CoroutineDispatcher>(named("defaultDispatcher")),
+            playbackDispatcher = get<CoroutineDispatcher>(named("ioDispatcher")),
+        )
+    }
+    factory { GenerateStudyDeckAudioUseCase(get(), get()) }
     factory { GetStudyDeckUseCase(get()) }
     factory { CreateStudySessionUseCase() }
     factory { SpeakStudyTextUseCase(get()) }

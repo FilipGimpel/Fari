@@ -4,6 +4,7 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import com.gimpel.fari.feature.study.domain.SpeechSynthesizer
+import com.gimpel.fari.feature.study.domain.SpeechAudioGenerator
 import com.k2fsa.sherpa.onnx.GenerationConfig
 import com.k2fsa.sherpa.onnx.OfflineTts
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig
@@ -24,7 +25,7 @@ internal class SherpaKokoroSpeechSynthesizer(
     private val audioCache: TtsAudioCache,
     private val workerDispatcher: CoroutineDispatcher,
     private val playbackDispatcher: CoroutineDispatcher,
-) : SpeechSynthesizer {
+) : SpeechSynthesizer, SpeechAudioGenerator {
     private val synthesisMutex = Mutex()
     private val requestGeneration = AtomicLong(0)
     private val activeTrack = AtomicReference<AudioTrack?>(null)
@@ -34,57 +35,29 @@ internal class SherpaKokoroSpeechSynthesizer(
     @Volatile private var tts: OfflineTts? = null
 
     override suspend fun speak(text: String, languageCode: String) {
-        val languageVoice = KokoroLanguageCodes.forLanguage(languageCode)
-        val espeakVoice = languageVoice.espeakLanguageCode
-        val speakerId = languageVoice.speakerId
         if (text.isBlank()) return
         enterSpeak()
         try {
             val generation = requestGeneration.incrementAndGet()
-            synthesisMutex.withLock {
-                val cacheKey = audioCache.keyFor(
-                    text = text,
-                    languageCode = languageCode,
-                    modelVersion = KokoroModelFiles.MODEL_VERSION,
-                    speakerId = speakerId,
-                    speed = SPEECH_SPEED,
-                )
-                var audio = audioCache.read(cacheKey)
-                if (audio == null) {
-                    val synthesisText = if (languageCode == JAPANESE_LANGUAGE_CODE) {
-                        withContext(workerDispatcher) { JapaneseTextNormalizer.toKana(text) }
-                    } else {
-                        text
-                    }
-                    val engine = withContext(workerDispatcher) { getEngine() }
-                    val generated = withContext(workerDispatcher) {
-                        engine.generateWithConfig(
-                            text = synthesisText,
-                            config = GenerationConfig(
-                                sid = speakerId,
-                                speed = SPEECH_SPEED,
-                                extra = mapOf("lang" to espeakVoice),
-                            ),
-                        )
-                    }
-                    currentCoroutineContext().ensureActive()
-                    if (requestGeneration.get() != generation) return
-                    val pcmSamples = withContext(workerDispatcher) { generated.samples.toPcm16() }
-                    audio = CachedPcmAudio(
-                        sampleRate = generated.sampleRate,
-                        samples = pcmSamples,
-                    )
-                    audioCache.write(cacheKey, audio)
-                }
-                currentCoroutineContext().ensureActive()
-                if (requestGeneration.get() != generation) return
-                withContext(playbackDispatcher) {
-                    play(audio.samples, audio.sampleRate, generation)
-                }
+            val audio = synthesisMutex.withLock { cachedOrGenerate(text, languageCode) }
+            currentCoroutineContext().ensureActive()
+            if (requestGeneration.get() != generation) return
+            withContext(playbackDispatcher) {
+                play(audio.samples, audio.sampleRate, generation)
             }
         } finally {
             leaveSpeak()
         }
+    }
+
+    override suspend fun hasAudio(text: String, languageCode: String): Boolean {
+        if (text.isBlank()) return false
+        return audioCache.read(cacheKey(text, languageCode)) != null
+    }
+
+    override suspend fun generate(text: String, languageCode: String) {
+        if (text.isBlank()) return
+        synthesisMutex.withLock { cachedOrGenerate(text, languageCode) }
     }
 
     override fun stop() {
@@ -128,6 +101,47 @@ internal class SherpaKokoroSpeechSynthesizer(
                     .joinToString(",") { File(directory, it).absolutePath },
             ),
         ).also { tts = it }
+    }
+
+    private suspend fun cachedOrGenerate(text: String, languageCode: String): CachedPcmAudio {
+        val cacheKey = cacheKey(text, languageCode)
+        audioCache.read(cacheKey)?.let { return it }
+
+        val voice = KokoroLanguageCodes.forLanguage(languageCode)
+        val synthesisText = if (languageCode == JAPANESE_LANGUAGE_CODE) {
+            withContext(workerDispatcher) { JapaneseTextNormalizer.toKana(text) }
+        } else {
+            text
+        }
+        val engine = withContext(workerDispatcher) { getEngine() }
+        val generated = withContext(workerDispatcher) {
+            engine.generateWithConfig(
+                text = synthesisText,
+                config = GenerationConfig(
+                    sid = voice.speakerId,
+                    speed = SPEECH_SPEED,
+                    extra = mapOf("lang" to voice.espeakLanguageCode),
+                ),
+            )
+        }
+        currentCoroutineContext().ensureActive()
+        val audio = CachedPcmAudio(
+            sampleRate = generated.sampleRate,
+            samples = withContext(workerDispatcher) { generated.samples.toPcm16() },
+        )
+        audioCache.write(cacheKey, audio)
+        return audio
+    }
+
+    private fun cacheKey(text: String, languageCode: String): String {
+        val speakerId = KokoroLanguageCodes.forLanguage(languageCode).speakerId
+        return audioCache.keyFor(
+            text = text,
+            languageCode = languageCode,
+            modelVersion = KokoroModelFiles.MODEL_VERSION,
+            speakerId = speakerId,
+            speed = SPEECH_SPEED,
+        )
     }
 
     private fun enterSpeak() {
