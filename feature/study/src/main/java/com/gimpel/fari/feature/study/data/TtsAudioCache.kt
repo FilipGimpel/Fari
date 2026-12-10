@@ -108,6 +108,43 @@ internal class TtsAudioCache(
         }
     }
 
+    suspend fun contains(key: String): Boolean = withContext(ioDispatcher) {
+        val file = cacheFile(key)
+        try {
+            cleanupTemporaryFilesOnce()
+            if (!file.isFile) return@withContext false
+            DataInputStream(BufferedInputStream(FileInputStream(file))).use { input ->
+                if (input.readInt() != FILE_MAGIC || input.readInt() != FILE_VERSION) {
+                    throw IOException("Unsupported TTS audio cache file.")
+                }
+                val sampleRate = input.readInt()
+                val sampleCount = input.readInt()
+                val expectedLength = HEADER_BYTES + sampleCount.toLong() * Short.SIZE_BYTES + Int.SIZE_BYTES
+                if (sampleRate <= 0 || sampleCount <= 0 || file.length() != expectedLength) {
+                    throw IOException("Invalid TTS audio cache file.")
+                }
+
+                val checksum = CRC32().apply {
+                    updateInt(sampleRate)
+                    updateInt(sampleCount)
+                }
+                repeat(sampleCount) { index ->
+                    if (index % IO_CHECK_INTERVAL == 0) currentCoroutineContext().ensureActive()
+                    checksum.updateShort(input.readShort())
+                }
+                val storedChecksum = input.readInt().toLong() and 0xffff_ffffL
+                if (checksum.value != storedChecksum) throw IOException("Corrupt TTS audio cache file.")
+                currentCoroutineContext().ensureActive()
+                true
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            runCatching { file.delete() }
+            false
+        }
+    }
+
     suspend fun write(key: String, audio: CachedPcmAudio) {
         try {
             withContext(ioDispatcher) {

@@ -52,7 +52,7 @@ internal class SherpaKokoroSpeechSynthesizer(
 
     override suspend fun hasAudio(text: String, languageCode: String): Boolean {
         if (text.isBlank()) return false
-        return audioCache.read(cacheKey(text, languageCode)) != null
+        return audioCache.contains(cacheKey(text, languageCode))
     }
 
     override suspend fun generate(text: String, languageCode: String) {

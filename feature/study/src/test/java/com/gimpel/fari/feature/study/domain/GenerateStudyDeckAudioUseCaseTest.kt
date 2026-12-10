@@ -31,7 +31,7 @@ class GenerateStudyDeckAudioUseCaseTest {
 
         assertEquals(listOf("missing" to "en", "back-only" to "en"), audioGenerator.generated)
         assertTrue(audioGenerator.checked.contains("cached" to "it"))
-        assertEquals(listOf(1 to 3, 2 to 3, 3 to 3), progress)
+        assertEquals(listOf(0 to 3, 1 to 3, 2 to 3, 3 to 3), progress)
     }
 
     @Test

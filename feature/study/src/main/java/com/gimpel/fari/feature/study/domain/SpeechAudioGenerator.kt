@@ -5,4 +5,6 @@ interface SpeechAudioGenerator {
     suspend fun hasAudio(text: String, languageCode: String): Boolean
 
     suspend fun generate(text: String, languageCode: String)
+
+    fun release() = Unit
 }
