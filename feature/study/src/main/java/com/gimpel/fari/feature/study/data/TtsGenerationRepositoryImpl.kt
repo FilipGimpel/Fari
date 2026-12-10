@@ -120,6 +120,7 @@ internal class TtsGenerationRepositoryImpl(
                 ?: return@withLock
             updateLedgerLocked(ledger.deckIds, activeDeckId)
             cancelWorkLocked()
+            progressByDeck[activeDeckId] = readProgress(activeDeckId)
             publishQueueStateLocked()
         }
     }

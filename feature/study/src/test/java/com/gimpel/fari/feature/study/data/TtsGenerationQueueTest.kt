@@ -48,11 +48,13 @@ class TtsGenerationQueueTest {
         val fixture = fixture(backgroundScope)
         runCurrent()
         fixture.repository.enqueueImportedDecks(listOf(1L, 2L))
+        fixture.audioGenerator.cached += "front 1" to "en"
         val cancelCountBeforePause = fixture.workScheduler.cancelCount
 
         fixture.repository.pause()
 
         assertEquals(TtsGenerationStatus.PAUSED, fixture.repository.queueState.value.active?.status)
+        assertEquals(1, fixture.repository.queueState.value.active?.completedSegments)
         assertEquals(listOf(2L), fixture.repository.queueState.value.upNext.map { it.deckId })
         assertEquals(cancelCountBeforePause + 1, fixture.workScheduler.cancelCount)
 
