@@ -24,9 +24,14 @@ class GenerateStudyDeckAudioUseCase(
         segments.forEach { segment ->
             if (!audioGenerator.hasAudio(segment.text, segment.languageCode)) {
                 audioGenerator.generate(segment.text, segment.languageCode)
+                if (!audioGenerator.hasAudio(segment.text, segment.languageCode)) {
+                    throw SpeechAudioCacheWriteException()
+                }
             }
             completedSegments++
             onProgress(completedSegments, segments.size)
         }
     }
 }
+
+class SpeechAudioCacheWriteException : IllegalStateException("Generated speech was not saved to the audio cache.")

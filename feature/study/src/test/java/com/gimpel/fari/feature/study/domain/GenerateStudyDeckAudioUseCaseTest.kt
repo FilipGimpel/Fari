@@ -61,6 +61,20 @@ class GenerateStudyDeckAudioUseCaseTest {
         assertEquals(emptyList<Pair<String, String>>(), audioGenerator.checked)
     }
 
+    @Test
+    fun `fails when generated speech is not saved to cache`() = runTest {
+        val audioGenerator = RecordingSpeechAudioGenerator(cacheGeneratedAudio = false)
+
+        val error = runCatching {
+            GenerateStudyDeckAudioUseCase(
+                RecordingDeckRepository(deck(listOf(StudyCard(1L, "hello", "")), "en", "en")),
+                audioGenerator,
+            )(1L) { _, _ -> }
+        }.exceptionOrNull()
+
+        assertTrue(error is SpeechAudioCacheWriteException)
+    }
+
     private fun deck(
         cards: List<StudyCard>,
         frontLanguageCode: String? = "it",
@@ -86,8 +100,10 @@ class GenerateStudyDeckAudioUseCaseTest {
     }
 
     private class RecordingSpeechAudioGenerator(
-        private val cached: Set<Pair<String, String>> = emptySet(),
+        cached: Set<Pair<String, String>> = emptySet(),
+        private val cacheGeneratedAudio: Boolean = true,
     ) : SpeechAudioGenerator {
+        private val cached = cached.toMutableSet()
         val checked = mutableListOf<Pair<String, String>>()
         val generated = mutableListOf<Pair<String, String>>()
 
@@ -98,6 +114,7 @@ class GenerateStudyDeckAudioUseCaseTest {
 
         override suspend fun generate(text: String, languageCode: String) {
             generated += text to languageCode
+            if (cacheGeneratedAudio) cached += text to languageCode
         }
     }
 }

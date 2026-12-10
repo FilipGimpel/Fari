@@ -7,6 +7,10 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.DataInputStream
@@ -49,6 +53,8 @@ internal class TtsAudioCache(
     private val ioDispatcher: CoroutineDispatcher,
 ) {
     private val temporaryCleanupMutex = Mutex()
+    private val mutableRevision = MutableStateFlow(0L)
+    val revision: StateFlow<Long> = mutableRevision.asStateFlow()
     @Volatile private var temporaryFilesCleaned = false
 
     fun keyFor(
@@ -176,6 +182,7 @@ internal class TtsAudioCache(
                     if (!temporary.renameTo(destination)) {
                         throw IOException("Could not publish TTS audio cache file.")
                     }
+                    mutableRevision.update { it + 1 }
                 } finally {
                     temporary.delete()
                 }

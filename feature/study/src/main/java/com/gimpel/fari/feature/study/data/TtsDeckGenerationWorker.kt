@@ -6,6 +6,7 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.gimpel.fari.core.domain.repository.DeckRepository
 import com.gimpel.fari.feature.study.domain.GenerateStudyDeckAudioUseCase
+import com.gimpel.fari.feature.study.domain.SpeechAudioCacheWriteException
 import kotlinx.coroutines.CancellationException
 import timber.log.Timber
 
@@ -43,6 +44,9 @@ internal class TtsDeckGenerationWorker(
             Result.success()
         } catch (cancelled: CancellationException) {
             throw cancelled
+        } catch (error: SpeechAudioCacheWriteException) {
+            Timber.w(error, "Retrying speech generation because the audio cache write did not persist.")
+            Result.retry()
         } catch (error: Exception) {
             Timber.e(error, "Could not generate speech for deck %s.", deck.name)
             Result.failure(

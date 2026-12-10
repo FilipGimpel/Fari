@@ -160,6 +160,20 @@ class TtsGenerationQueueTest {
     }
 
     @Test
+    fun `refreshes library readiness when playback adds cached audio`() = runTest {
+        val fixture = fixture(backgroundScope, modelStatus = TtsModelStatus.Missing)
+        runCurrent()
+        assertTrue(fixture.repository.queueState.value.partiallyReady.isEmpty())
+
+        fixture.audioGenerator.cached += "front 1" to "en"
+        fixture.cacheRevision.value++
+        runCurrent()
+
+        assertEquals(1L, fixture.repository.queueState.value.partiallyReady.single().deckId)
+        assertEquals(1, fixture.repository.queueState.value.partiallyReady.single().completedSegments)
+    }
+
+    @Test
     fun `keeps persisted queue when scheduling fails and retries on model update`() = runTest {
         val fixture = fixture(backgroundScope)
         runCurrent()
@@ -206,16 +220,18 @@ class TtsGenerationQueueTest {
         val modelRepository = RecordingTtsModelRepository(modelStatus)
         val workScheduler = RecordingTtsGenerationWorkScheduler()
         val audioGenerator = RecordingSpeechAudioGenerator()
+        val cacheRevision = MutableStateFlow(0L)
         val repository = TtsGenerationRepositoryImpl(
             queueStore = store,
             workScheduler = workScheduler,
             modelRepository = modelRepository,
             deckRepository = RecordingDeckRepository(decks),
             audioGenerator = audioGenerator,
+            cacheRevision = cacheRevision,
             ioDispatcher = scope.coroutineContext[ContinuationInterceptor] as CoroutineDispatcher,
             scope = scope,
         )
-        return Fixture(repository, workScheduler, modelRepository, audioGenerator, store)
+        return Fixture(repository, workScheduler, modelRepository, audioGenerator, store, cacheRevision)
     }
 
     private fun deck(id: Long) = StudyDeck(
@@ -233,6 +249,7 @@ class TtsGenerationQueueTest {
         val modelRepository: RecordingTtsModelRepository,
         val audioGenerator: RecordingSpeechAudioGenerator,
         val store: RecordingTtsGenerationQueueStore,
+        val cacheRevision: MutableStateFlow<Long>,
     )
 
     private class RecordingDeckRepository(decks: List<StudyDeck>) : DeckRepository {

@@ -71,6 +71,7 @@ val studyModule = module {
             modelRepository = get(),
             deckRepository = get(),
             audioGenerator = get(),
+            cacheRevision = get<TtsAudioCache>().revision,
             ioDispatcher = get(named("ioDispatcher")),
             scope = get(named("ttsGenerationScope")),
         )

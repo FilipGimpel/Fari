@@ -28,6 +28,7 @@ internal class TtsGenerationRepositoryImpl(
     private val modelRepository: TtsModelRepository,
     private val deckRepository: DeckRepository,
     private val audioGenerator: SpeechAudioGenerator,
+    private val cacheRevision: StateFlow<Long>,
     private val ioDispatcher: CoroutineDispatcher,
     scope: CoroutineScope,
 ) : TtsGenerationRepository {
@@ -67,6 +68,14 @@ internal class TtsGenerationRepositoryImpl(
                         rebuildWorkLocked()
                     }
                     decks.forEach { summary -> progressByDeck[summary.id] = readProgress(summary.id) }
+                    publishQueueStateLocked()
+                }
+            }
+        }
+        scope.launch {
+            cacheRevision.collect {
+                mutex.withLock {
+                    libraryDecks.forEach { deck -> progressByDeck[deck.id] = readProgress(deck.id) }
                     publishQueueStateLocked()
                 }
             }
