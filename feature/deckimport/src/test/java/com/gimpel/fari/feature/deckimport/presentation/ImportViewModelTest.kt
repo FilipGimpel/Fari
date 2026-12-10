@@ -70,7 +70,7 @@ class ImportViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf("ciao"), repository.saved.single().notes.map { it.fields.first() })
-        assertEquals(ImportEffect.NavigateBack, viewModel.effects.first())
+        assertEquals(ImportEffect.ImportCompleted, viewModel.effects.first())
     }
 
     private class RecordingDeckRepository : DeckRepository {

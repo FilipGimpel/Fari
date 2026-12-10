@@ -5,7 +5,12 @@ import com.gimpel.fari.core.domain.model.CardOrder
 import com.gimpel.fari.core.domain.model.DeckPlaybackSettings
 import com.gimpel.fari.core.domain.model.ImportDeck
 import com.gimpel.fari.core.domain.model.SideOrder
+import com.gimpel.fari.core.domain.model.TtsModelDownloadPolicy
+import com.gimpel.fari.core.domain.model.TtsModelStatus
 import com.gimpel.fari.core.domain.repository.DeckRepository
+import com.gimpel.fari.core.domain.repository.TtsModelRepository
+import com.gimpel.fari.core.domain.usecase.DownloadTtsModelUseCase
+import com.gimpel.fari.core.domain.usecase.ObserveTtsModelStatusUseCase
 import com.gimpel.fari.feature.library.domain.UpdateDeckPlaybackSettingsUseCase
 import com.gimpel.fari.testutil.MainDispatcherRule
 import kotlinx.coroutines.CompletableDeferred
@@ -29,7 +34,7 @@ class LibraryViewModelTest {
     fun `exposes library updates as immutable screen state`() = runTest(mainDispatcherRule.dispatcher) {
         val library = MutableStateFlow<List<DeckSummary>>(emptyList())
         val repository = FakeDeckRepository(library)
-        val viewModel = LibraryViewModel(repository, UpdateDeckPlaybackSettingsUseCase(repository))
+        val viewModel = createViewModel(repository)
         advanceUntilIdle()
 
         assertFalse(viewModel.uiState.value.isLoading)
@@ -44,7 +49,7 @@ class LibraryViewModelTest {
     @Test
     fun `opening settings selects deck`() = runTest(mainDispatcherRule.dispatcher) {
         val repository = FakeDeckRepository(MutableStateFlow(listOf(DeckSummary("Italian", 12, id = 7L))))
-        val viewModel = LibraryViewModel(repository, UpdateDeckPlaybackSettingsUseCase(repository))
+        val viewModel = createViewModel(repository)
         advanceUntilIdle()
 
         viewModel.onAction(LibraryAction.OpenDeckSettings(7L))
@@ -55,7 +60,7 @@ class LibraryViewModelTest {
     @Test
     fun `saving settings persists selected deck settings`() = runTest(mainDispatcherRule.dispatcher) {
         val repository = FakeDeckRepository(MutableStateFlow(listOf(DeckSummary("Italian", 12, id = 7L))))
-        val viewModel = LibraryViewModel(repository, UpdateDeckPlaybackSettingsUseCase(repository))
+        val viewModel = createViewModel(repository)
         val settings = DeckPlaybackSettings(cardOrder = CardOrder.SHUFFLED, sideOrder = SideOrder.BACK_THEN_FRONT, autoPlay = true)
         advanceUntilIdle()
 
@@ -72,7 +77,7 @@ class LibraryViewModelTest {
         val initialDeck = DeckSummary("Italian", 12, id = 7L)
         val library = MutableStateFlow(listOf(initialDeck))
         val repository = GatedDeckRepository(library)
-        val viewModel = LibraryViewModel(repository, UpdateDeckPlaybackSettingsUseCase(repository))
+        val viewModel = createViewModel(repository)
         advanceUntilIdle()
         val first = DeckPlaybackSettings(autoPlay = true)
         val latest = first.copy(sidePauseMillis = 3_500L)
@@ -96,13 +101,28 @@ class LibraryViewModelTest {
     @Test
     fun `dismissing settings clears selected deck`() = runTest(mainDispatcherRule.dispatcher) {
         val repository = FakeDeckRepository(MutableStateFlow(listOf(DeckSummary("Italian", 12, id = 7L))))
-        val viewModel = LibraryViewModel(repository, UpdateDeckPlaybackSettingsUseCase(repository))
+        val viewModel = createViewModel(repository)
         advanceUntilIdle()
         viewModel.onAction(LibraryAction.OpenDeckSettings(7L))
 
         viewModel.onAction(LibraryAction.DismissDeckSettings)
 
         assertEquals(null, viewModel.uiState.value.editingDeckId)
+    }
+
+    private fun createViewModel(repository: DeckRepository): LibraryViewModel {
+        val ttsModelRepository = FakeTtsModelRepository()
+        return LibraryViewModel(
+            repository,
+            UpdateDeckPlaybackSettingsUseCase(repository),
+            ObserveTtsModelStatusUseCase(ttsModelRepository),
+            DownloadTtsModelUseCase(ttsModelRepository),
+        )
+    }
+
+    private class FakeTtsModelRepository : TtsModelRepository {
+        override val status = MutableStateFlow<TtsModelStatus>(TtsModelStatus.Ready)
+        override suspend fun download(policy: TtsModelDownloadPolicy) = Unit
     }
 
     private class FakeDeckRepository(private val library: Flow<List<DeckSummary>>) : DeckRepository {
