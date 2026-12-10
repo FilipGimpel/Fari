@@ -49,7 +49,7 @@ private val applicationScopeModule = module {
 
 private val domainModule = module {
     factory { PrepareAnkiImportUseCase(get(), get(), get(named("defaultDispatcher"))) }
-    factory { ConfirmDeckImportUseCase(get()) }
+    factory { ConfirmDeckImportUseCase(get(), get()) }
     factory { GetAvailableLanguagesUseCase() }
     factory { DetectLanguageUseCase(get()) }
     factory { UpdateDeckPlaybackSettingsUseCase(get()) }
@@ -59,7 +59,7 @@ private val domainModule = module {
 
 private val presentationModule = module {
     viewModel { ImportViewModel(get(), get(), get(), get(), get()) }
-    viewModel { LibraryViewModel(get(), get()) }
+    viewModel { LibraryViewModel(get(), get(), get()) }
 }
 
 val appModules = listOf(applicationScopeModule, dataModule, domainModule, presentationModule, ocrModule, studyModule)

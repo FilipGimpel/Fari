@@ -4,7 +4,9 @@ import androidx.lifecycle.SavedStateHandle
 import com.gimpel.fari.core.domain.model.DeckSummary
 import com.gimpel.fari.core.domain.model.ImportDeck
 import com.gimpel.fari.core.domain.model.ImportNote
+import com.gimpel.fari.core.domain.model.TtsGenerationQueueState
 import com.gimpel.fari.core.domain.repository.DeckRepository
+import com.gimpel.fari.core.domain.repository.TtsGenerationRepository
 import com.gimpel.fari.feature.deckimport.domain.AnkiExportParser
 import com.gimpel.fari.feature.deckimport.domain.AnkiExportSource
 import com.gimpel.fari.feature.deckimport.domain.ConfirmDeckImportUseCase
@@ -15,7 +17,8 @@ import com.gimpel.fari.feature.deckimport.domain.TextLanguageIdentifier
 import com.gimpel.fari.testutil.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -48,7 +51,7 @@ class ImportViewModelTest {
         val prepare = PrepareAnkiImportUseCase(source, parser, UnconfinedTestDispatcher(testScheduler))
         val viewModel = ImportViewModel(
             prepare,
-            ConfirmDeckImportUseCase(repository),
+            ConfirmDeckImportUseCase(repository, NoOpTtsGenerationRepository),
             GetAvailableLanguagesUseCase(),
             DetectLanguageUseCase(object : TextLanguageIdentifier {
                 override suspend fun identify(text: String) = null
@@ -75,11 +78,25 @@ class ImportViewModelTest {
 
     private class RecordingDeckRepository : DeckRepository {
         var saved: List<ImportDeck> = emptyList()
-        override fun observeLibrary(): Flow<List<DeckSummary>> = emptyFlow()
+        override fun observeLibrary(): Flow<List<DeckSummary>> = flowOf(
+            saved.mapIndexed { index, deck ->
+                DeckSummary(name = deck.name, cardCount = deck.notes.size, id = index + 1L)
+            },
+        )
         override suspend fun getStudyDeck(deckId: Long) = null
         override suspend fun saveNewDeck(deck: ImportDeck): String = error("Unexpected new deck save")
 
         override suspend fun saveImportedDecks(decks: List<ImportDeck>) { saved = decks }
         override suspend fun updateDeckPlaybackSettings(deckId: Long, settings: com.gimpel.fari.core.domain.model.DeckPlaybackSettings) = Unit
+    }
+
+    private object NoOpTtsGenerationRepository : TtsGenerationRepository {
+        override val queueState = MutableStateFlow(TtsGenerationQueueState())
+        override suspend fun enqueueImportedDecks(deckIds: List<Long>) = Unit
+        override suspend fun enqueueDeck(deckId: Long) = Unit
+        override suspend fun removeFromQueue(deckId: Long) = Unit
+        override suspend fun pause() = Unit
+        override suspend fun stop() = Unit
+        override suspend fun resume(deckId: Long) = Unit
     }
 }

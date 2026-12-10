@@ -4,20 +4,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.NotificationsActive
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -33,8 +26,6 @@ internal fun TtsModelProgressBanner(
     status: TtsModelStatus,
     onDownloadOverMobileData: () -> Unit,
     onRetrySetup: () -> Unit,
-    showNotificationPermissionAction: Boolean,
-    onRequestNotificationPermission: () -> Unit,
 ) {
     when (status) {
         TtsModelStatus.WaitingForWifi -> StatusBanner(
@@ -55,14 +46,10 @@ internal fun TtsModelProgressBanner(
         is TtsModelStatus.Downloading -> ProgressBanner(
             stage = "Downloading",
             progress = status.progress,
-            showNotificationPermissionAction = showNotificationPermissionAction,
-            onRequestNotificationPermission = onRequestNotificationPermission,
         )
         is TtsModelStatus.Preparing -> ProgressBanner(
             stage = "Preparing",
             progress = status.progress,
-            showNotificationPermissionAction = showNotificationPermissionAction,
-            onRequestNotificationPermission = onRequestNotificationPermission,
         )
         TtsModelStatus.Missing,
         TtsModelStatus.Ready -> Unit
@@ -104,8 +91,6 @@ fun ProgressBannerPreview() {
     ProgressBanner(
         stage = "Downloading",
         progress = 0.5f,
-        showNotificationPermissionAction = true,
-        onRequestNotificationPermission = { }
     )
 }
 
@@ -113,8 +98,6 @@ fun ProgressBannerPreview() {
 private fun ProgressBanner(
     stage: String,
     progress: Float?,
-    showNotificationPermissionAction: Boolean,
-    onRequestNotificationPermission: () -> Unit,
 ) {
     val progressText = progress?.let { "${(it * 100).toInt()}%" }
     BannerCard {
@@ -145,21 +128,6 @@ private fun ProgressBanner(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium,
                     )
-                }
-            }
-            if (showNotificationPermissionAction) {
-                FilledTonalButton(
-                    onClick = onRequestNotificationPermission,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = CircleShape,
-                    contentPadding = PaddingValues(horizontal = FariDimensions.space20),
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        contentColor = MaterialTheme.colorScheme.tertiary,
-                    ),
-                ) {
-                    Text("Notify me when completed", modifier = Modifier.weight(1f))
-                    Icon(Icons.Outlined.NotificationsActive, contentDescription = null)
                 }
             }
         }
