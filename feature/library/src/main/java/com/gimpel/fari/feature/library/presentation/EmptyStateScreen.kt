@@ -99,6 +99,7 @@ fun EmptyStateScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(FariDimensions.space12),
         ) {
+            if (showNotificationPermissionAction) NotificationPermissionButton(onRequestNotificationPermission)
             Column(
                 modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -155,8 +156,6 @@ fun EmptyStateScreen(
                     status = ttsModelStatus,
                     onDownloadOverMobileData = onDownloadOverMobileData,
                     onRetrySetup = onRetryTtsModel,
-                    showNotificationPermissionAction = showNotificationPermissionAction,
-                    onRequestNotificationPermission = onRequestNotificationPermission,
                 )
 
                 Row(horizontalArrangement = Arrangement.spacedBy(FariDimensions.space12), modifier = Modifier.fillMaxWidth()) {
