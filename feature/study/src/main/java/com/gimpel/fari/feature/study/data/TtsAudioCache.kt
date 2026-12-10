@@ -2,15 +2,14 @@ package com.gimpel.fari.feature.study.data
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.DataInputStream
@@ -48,13 +47,15 @@ internal data class CachedPcmAudio(
     }
 }
 
+internal data class TtsAudioCacheChange(val text: String, val languageCode: String)
+
 internal class TtsAudioCache(
     private val directory: File,
     private val ioDispatcher: CoroutineDispatcher,
 ) {
     private val temporaryCleanupMutex = Mutex()
-    private val mutableRevision = MutableStateFlow(0L)
-    val revision: StateFlow<Long> = mutableRevision.asStateFlow()
+    private val mutableChanges = MutableSharedFlow<TtsAudioCacheChange>(extraBufferCapacity = 32)
+    val changes: SharedFlow<TtsAudioCacheChange> = mutableChanges.asSharedFlow()
     @Volatile private var temporaryFilesCleaned = false
 
     fun keyFor(
@@ -151,12 +152,12 @@ internal class TtsAudioCache(
         }
     }
 
-    suspend fun write(key: String, audio: CachedPcmAudio) {
-        try {
+    suspend fun write(key: String, audio: CachedPcmAudio, text: String, languageCode: String): Boolean {
+        val saved = try {
             withContext(ioDispatcher) {
                 cleanupTemporaryFilesOnce()
-                if (audio.sampleRate <= 0 || audio.samples.isEmpty()) return@withContext
-                if (!directory.isDirectory && !directory.mkdirs()) return@withContext
+                if (audio.sampleRate <= 0 || audio.samples.isEmpty()) return@withContext false
+                if (!directory.isDirectory && !directory.mkdirs()) return@withContext false
 
                 val destination = cacheFile(key)
                 val temporary = File(directory, "$key.${UUID.randomUUID()}.part")
@@ -182,7 +183,7 @@ internal class TtsAudioCache(
                     if (!temporary.renameTo(destination)) {
                         throw IOException("Could not publish TTS audio cache file.")
                     }
-                    mutableRevision.update { it + 1 }
+                    true
                 } finally {
                     temporary.delete()
                 }
@@ -191,7 +192,10 @@ internal class TtsAudioCache(
             throw cancelled
         } catch (_: Exception) {
             // Cached audio is optional; playback must continue if storage is unavailable.
+            false
         }
+        if (saved) mutableChanges.emit(TtsAudioCacheChange(text, languageCode))
+        return saved
     }
 
     private suspend fun cleanupTemporaryFilesOnce() {

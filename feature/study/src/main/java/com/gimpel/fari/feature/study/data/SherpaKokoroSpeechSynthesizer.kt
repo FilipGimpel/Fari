@@ -129,7 +129,7 @@ internal class SherpaKokoroSpeechSynthesizer(
             sampleRate = generated.sampleRate,
             samples = withContext(workerDispatcher) { generated.samples.toPcm16() },
         )
-        audioCache.write(cacheKey, audio)
+        audioCache.write(cacheKey, audio, text, languageCode)
         return audio
     }
 

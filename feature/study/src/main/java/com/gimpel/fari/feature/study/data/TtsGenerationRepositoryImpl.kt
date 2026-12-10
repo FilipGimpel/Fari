@@ -9,9 +9,11 @@ import com.gimpel.fari.core.domain.repository.DeckRepository
 import com.gimpel.fari.core.domain.repository.TtsGenerationRepository
 import com.gimpel.fari.core.domain.repository.TtsModelRepository
 import com.gimpel.fari.feature.study.domain.SpeechAudioGenerator
+import com.gimpel.fari.feature.study.domain.StudyDeckSpeechSegment
 import com.gimpel.fari.feature.study.domain.speechSegments
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,7 +30,7 @@ internal class TtsGenerationRepositoryImpl(
     private val modelRepository: TtsModelRepository,
     private val deckRepository: DeckRepository,
     private val audioGenerator: SpeechAudioGenerator,
-    private val cacheRevision: StateFlow<Long>,
+    private val cacheChanges: Flow<TtsAudioCacheChange>,
     private val ioDispatcher: CoroutineDispatcher,
     scope: CoroutineScope,
 ) : TtsGenerationRepository {
@@ -38,6 +40,9 @@ internal class TtsGenerationRepositoryImpl(
     private var modelStatus = modelRepository.status.value
     private var libraryDecks = emptyList<DeckSummary>()
     private val progressByDeck = mutableMapOf<Long, SegmentProgress>()
+    private val segmentCountsByDeck = mutableMapOf<Long, Map<StudyDeckSpeechSegment, Int>>()
+    private val cachedSegmentsByDeck = mutableMapOf<Long, Set<StudyDeckSpeechSegment>>()
+    private val deckIdsBySpeechSegment = mutableMapOf<StudyDeckSpeechSegment, MutableSet<Long>>()
     private val workInfoByDeck = mutableMapOf<Long, TtsGenerationWorkInfo>()
 
     override val queueState: StateFlow<TtsGenerationQueueState> = mutableQueueState.asStateFlow()
@@ -58,6 +63,7 @@ internal class TtsGenerationRepositoryImpl(
                 mutex.withLock {
                     libraryDecks = decks
                     val validDeckIds = decks.mapTo(mutableSetOf(), DeckSummary::id)
+                    cachedSegmentsByDeck.keys.filterNot(validDeckIds::contains).forEach(::removeDeckSegmentsLocked)
                     val remainingIds = ledger.deckIds.filter(validDeckIds::contains)
                     if (remainingIds != ledger.deckIds) {
                         ledger = ledger.copy(
@@ -73,9 +79,21 @@ internal class TtsGenerationRepositoryImpl(
             }
         }
         scope.launch {
-            cacheRevision.collect {
+            cacheChanges.collect { change ->
                 mutex.withLock {
-                    libraryDecks.forEach { deck -> progressByDeck[deck.id] = readProgress(deck.id) }
+                    val segment = StudyDeckSpeechSegment(change.text, change.languageCode)
+                    deckIdsBySpeechSegment[segment].orEmpty().forEach { deckId ->
+                        val cachedSegments = cachedSegmentsByDeck[deckId].orEmpty()
+                        if (segment !in cachedSegments) {
+                            val segmentCount = segmentCountsByDeck[deckId]?.get(segment) ?: 0
+                            val progress = progressByDeck[deckId] ?: return@forEach
+                            cachedSegmentsByDeck[deckId] = cachedSegments + segment
+                            progressByDeck[deckId] = progress.copy(
+                                completedSegments = (progress.completedSegments + segmentCount)
+                                    .coerceAtMost(progress.totalSegments),
+                            )
+                        }
+                    }
                     publishQueueStateLocked()
                 }
             }
@@ -207,13 +225,46 @@ internal class TtsGenerationRepositoryImpl(
     }
 
     private suspend fun readProgress(deckId: Long): SegmentProgress {
-        val deck = deckRepository.getStudyDeck(deckId) ?: return SegmentProgress()
+        val deck = deckRepository.getStudyDeck(deckId) ?: run {
+            replaceDeckSegmentsLocked(deckId, emptyMap(), emptySet())
+            return SegmentProgress()
+        }
         val segments = deck.speechSegments()
         var completed = 0
+        val cachedSegments = mutableSetOf<StudyDeckSpeechSegment>()
         segments.forEach { segment ->
-            if (audioGenerator.hasAudio(segment.text, segment.languageCode)) completed++
+            if (audioGenerator.hasAudio(segment.text, segment.languageCode)) {
+                completed++
+                cachedSegments += segment
+            }
         }
+        replaceDeckSegmentsLocked(deckId, segments.groupingBy { it }.eachCount(), cachedSegments)
         return SegmentProgress(completed, segments.size)
+    }
+
+    private fun replaceDeckSegmentsLocked(
+        deckId: Long,
+        segmentCounts: Map<StudyDeckSpeechSegment, Int>,
+        cachedSegments: Set<StudyDeckSpeechSegment>,
+    ) {
+        segmentCountsByDeck.remove(deckId)?.keys?.forEach { segment ->
+            deckIdsBySpeechSegment[segment]?.let { deckIds ->
+                deckIds.remove(deckId)
+                if (deckIds.isEmpty()) deckIdsBySpeechSegment.remove(segment)
+            }
+        }
+        if (segmentCounts.isNotEmpty()) {
+            segmentCountsByDeck[deckId] = segmentCounts
+            segmentCounts.keys.forEach { segment ->
+                deckIdsBySpeechSegment.getOrPut(segment) { mutableSetOf() } += deckId
+            }
+        }
+        cachedSegmentsByDeck[deckId] = cachedSegments
+    }
+
+    private fun removeDeckSegmentsLocked(deckId: Long) {
+        replaceDeckSegmentsLocked(deckId, emptyMap(), emptySet())
+        cachedSegmentsByDeck.remove(deckId)
     }
 
     private suspend fun rebuildWorkLocked() {

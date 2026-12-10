@@ -18,6 +18,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlin.coroutines.ContinuationInterceptor
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -164,12 +165,19 @@ class TtsGenerationQueueTest {
         val fixture = fixture(backgroundScope, modelStatus = TtsModelStatus.Missing)
         runCurrent()
         assertTrue(fixture.repository.queueState.value.partiallyReady.isEmpty())
+        val cacheChecksBeforeChange = fixture.audioGenerator.checked.size
 
         fixture.audioGenerator.cached += "front 1" to "en"
-        fixture.cacheRevision.value++
+        fixture.cacheChanges.emit(TtsAudioCacheChange("front 1", "en"))
         runCurrent()
 
+        assertEquals(cacheChecksBeforeChange, fixture.audioGenerator.checked.size)
         assertEquals(1L, fixture.repository.queueState.value.partiallyReady.single().deckId)
+        assertEquals(1, fixture.repository.queueState.value.partiallyReady.single().completedSegments)
+
+        fixture.cacheChanges.emit(TtsAudioCacheChange("front 1", "en"))
+        runCurrent()
+
         assertEquals(1, fixture.repository.queueState.value.partiallyReady.single().completedSegments)
     }
 
@@ -220,18 +228,18 @@ class TtsGenerationQueueTest {
         val modelRepository = RecordingTtsModelRepository(modelStatus)
         val workScheduler = RecordingTtsGenerationWorkScheduler()
         val audioGenerator = RecordingSpeechAudioGenerator()
-        val cacheRevision = MutableStateFlow(0L)
+        val cacheChanges = MutableSharedFlow<TtsAudioCacheChange>(extraBufferCapacity = 1)
         val repository = TtsGenerationRepositoryImpl(
             queueStore = store,
             workScheduler = workScheduler,
             modelRepository = modelRepository,
             deckRepository = RecordingDeckRepository(decks),
             audioGenerator = audioGenerator,
-            cacheRevision = cacheRevision,
+            cacheChanges = cacheChanges,
             ioDispatcher = scope.coroutineContext[ContinuationInterceptor] as CoroutineDispatcher,
             scope = scope,
         )
-        return Fixture(repository, workScheduler, modelRepository, audioGenerator, store, cacheRevision)
+        return Fixture(repository, workScheduler, modelRepository, audioGenerator, store, cacheChanges)
     }
 
     private fun deck(id: Long) = StudyDeck(
@@ -249,7 +257,7 @@ class TtsGenerationQueueTest {
         val modelRepository: RecordingTtsModelRepository,
         val audioGenerator: RecordingSpeechAudioGenerator,
         val store: RecordingTtsGenerationQueueStore,
-        val cacheRevision: MutableStateFlow<Long>,
+        val cacheChanges: MutableSharedFlow<TtsAudioCacheChange>,
     )
 
     private class RecordingDeckRepository(decks: List<StudyDeck>) : DeckRepository {
@@ -272,7 +280,11 @@ class TtsGenerationQueueTest {
 
     private class RecordingSpeechAudioGenerator : SpeechAudioGenerator {
         val cached = mutableSetOf<Pair<String, String>>()
-        override suspend fun hasAudio(text: String, languageCode: String) = text to languageCode in cached
+        val checked = mutableListOf<Pair<String, String>>()
+        override suspend fun hasAudio(text: String, languageCode: String): Boolean {
+            checked += text to languageCode
+            return text to languageCode in cached
+        }
         override suspend fun generate(text: String, languageCode: String) { cached += text to languageCode }
     }
 
