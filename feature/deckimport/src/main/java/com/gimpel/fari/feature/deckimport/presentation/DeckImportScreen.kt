@@ -72,7 +72,7 @@ import com.gimpel.fari.feature.deckimport.domain.AvailableLanguage
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
-fun DeckImportRoute(onNavigateBack: () -> Unit, onImportCompleted: () -> Unit) {
+fun DeckImportRoute(onNavigateBack: () -> Unit) {
     val viewModel: ImportViewModel = koinViewModel()
     val documentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) {
@@ -87,7 +87,6 @@ fun DeckImportRoute(onNavigateBack: () -> Unit, onImportCompleted: () -> Unit) {
             when (effect) {
                 ImportEffect.OpenFilePicker -> documentPicker.launch(arrayOf("text/plain", "application/octet-stream"))
                 ImportEffect.NavigateBack -> onNavigateBack()
-                ImportEffect.ImportCompleted -> onImportCompleted()
             }
         }
     }

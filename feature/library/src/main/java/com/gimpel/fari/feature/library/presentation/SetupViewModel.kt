@@ -8,16 +8,17 @@ import com.gimpel.fari.core.domain.repository.DeckRepository
 import com.gimpel.fari.core.domain.usecase.DownloadTtsModelUseCase
 import com.gimpel.fari.core.domain.usecase.ObserveTtsModelStatusUseCase
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class SetupUiState(
+    val isCheckingLibrary: Boolean = true,
     val ttsModelStatus: TtsModelStatus = TtsModelStatus.Ready,
 )
 
@@ -33,19 +34,19 @@ class SetupViewModel(
     private val repository: DeckRepository,
     private val observeModelStatus: ObserveTtsModelStatusUseCase,
     private val downloadModel: DownloadTtsModelUseCase,
+    private val applicationScope: CoroutineScope,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(SetupUiState())
     val uiState: StateFlow<SetupUiState> = _uiState.asStateFlow()
 
     private val effectChannel = Channel<SetupEffect>(Channel.BUFFERED)
     val effects = effectChannel.receiveAsFlow()
+    private var hasRequestedLibraryRoute = false
 
     init {
         observeTtsModelStatus()
-        viewModelScope.launch {
-            scheduleTtsModelDownload(TtsModelDownloadPolicy.UnmeteredOnly)
-            routeExistingLibraryToLibrary()
-        }
+        observeLibrary()
+        requestTtsModelDownload(TtsModelDownloadPolicy.UnmeteredOnly)
     }
 
     fun onAction(action: SetupAction) {
@@ -63,7 +64,7 @@ class SetupViewModel(
     }
 
     private fun requestTtsModelDownload(policy: TtsModelDownloadPolicy) {
-        viewModelScope.launch { scheduleTtsModelDownload(policy) }
+        applicationScope.launch { scheduleTtsModelDownload(policy) }
     }
 
     private suspend fun scheduleTtsModelDownload(policy: TtsModelDownloadPolicy) {
@@ -76,16 +77,26 @@ class SetupViewModel(
         }
     }
 
-    private suspend fun routeExistingLibraryToLibrary() {
-        try {
-            if (repository.observeLibrary().first().isNotEmpty()) {
-                effectChannel.send(SetupEffect.NavigateToLibrary)
+    private fun observeLibrary() {
+        viewModelScope.launch {
+            try {
+                repository.observeLibrary().collect { decks ->
+                    _uiState.update { it.copy(isCheckingLibrary = false) }
+                    if (decks.isNotEmpty()) requestLibraryNavigation()
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _uiState.update { it.copy(isCheckingLibrary = false) }
+                // Let LibraryViewModel expose a load error instead of trapping the user in setup.
+                requestLibraryNavigation()
             }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            // Let LibraryViewModel expose a load error instead of trapping the user in setup.
-            effectChannel.send(SetupEffect.NavigateToLibrary)
         }
+    }
+
+    private suspend fun requestLibraryNavigation() {
+        if (hasRequestedLibraryRoute) return
+        hasRequestedLibraryRoute = true
+        effectChannel.send(SetupEffect.NavigateToLibrary)
     }
 }

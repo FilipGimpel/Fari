@@ -14,6 +14,7 @@ import com.gimpel.fari.core.domain.usecase.ObserveTtsModelStatusUseCase
 import com.gimpel.fari.feature.library.domain.UpdateDeckPlaybackSettingsUseCase
 import com.gimpel.fari.testutil.MainDispatcherRule
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -117,6 +118,7 @@ class LibraryViewModelTest {
             UpdateDeckPlaybackSettingsUseCase(repository),
             ObserveTtsModelStatusUseCase(ttsModelRepository),
             DownloadTtsModelUseCase(ttsModelRepository),
+            CoroutineScope(mainDispatcherRule.dispatcher),
         )
     }
 

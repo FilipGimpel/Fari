@@ -22,7 +22,9 @@ import com.gimpel.fari.feature.library.presentation.SetupViewModel
 import com.gimpel.fari.feature.library.domain.UpdateDeckPlaybackSettingsUseCase
 import com.gimpel.fari.feature.ocr.di.ocrModule
 import com.gimpel.fari.feature.study.di.studyModule
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
@@ -40,6 +42,12 @@ private val dataModule = module {
     single<TextLanguageIdentifier> { MlKitTextLanguageIdentifier() }
 }
 
+private val applicationScopeModule = module {
+    single<CoroutineScope>(named("applicationScope")) {
+        CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    }
+}
+
 private val domainModule = module {
     factory { PrepareAnkiImportUseCase(get(), get(), get(named("defaultDispatcher"))) }
     factory { ConfirmDeckImportUseCase(get()) }
@@ -52,8 +60,8 @@ private val domainModule = module {
 
 private val presentationModule = module {
     viewModel { ImportViewModel(get(), get(), get(), get(), get()) }
-    viewModel { LibraryViewModel(get(), get(), get(), get()) }
-    viewModel { SetupViewModel(get(), get(), get()) }
+    viewModel { LibraryViewModel(get(), get(), get(), get(), get(named("applicationScope"))) }
+    viewModel { SetupViewModel(get(), get(), get(), get(named("applicationScope"))) }
 }
 
-val appModules = listOf(dataModule, domainModule, presentationModule, ocrModule, studyModule)
+val appModules = listOf(applicationScopeModule, dataModule, domainModule, presentationModule, ocrModule, studyModule)

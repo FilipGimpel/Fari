@@ -63,7 +63,6 @@ sealed interface ImportAction {
 sealed interface ImportEffect {
     data object OpenFilePicker : ImportEffect
     data object NavigateBack : ImportEffect
-    data object ImportCompleted : ImportEffect
 }
 
 class ImportViewModel(
@@ -195,7 +194,7 @@ class ImportViewModel(
             try {
                 confirmDeckImport(selection)
                 _uiState.value = ImportUiState(availableLanguages = availableLanguages)
-                emitEffect(ImportEffect.ImportCompleted)
+                emitEffect(ImportEffect.NavigateBack)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {

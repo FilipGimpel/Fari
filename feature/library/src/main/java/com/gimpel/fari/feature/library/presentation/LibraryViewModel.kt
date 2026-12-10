@@ -2,15 +2,16 @@ package com.gimpel.fari.feature.library.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gimpel.fari.core.domain.model.DeckPlaybackSettings
 import com.gimpel.fari.core.domain.model.DeckSummary
 import com.gimpel.fari.core.domain.repository.DeckRepository
-import com.gimpel.fari.core.domain.model.DeckPlaybackSettings
 import com.gimpel.fari.core.domain.model.TtsModelDownloadPolicy
 import com.gimpel.fari.core.domain.model.TtsModelStatus
 import com.gimpel.fari.core.domain.usecase.DownloadTtsModelUseCase
 import com.gimpel.fari.core.domain.usecase.ObserveTtsModelStatusUseCase
 import com.gimpel.fari.feature.library.domain.UpdateDeckPlaybackSettingsUseCase
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -41,6 +42,7 @@ class LibraryViewModel(
     private val updateDeckPlaybackSettings: UpdateDeckPlaybackSettingsUseCase,
     private val observeModelStatus: ObserveTtsModelStatusUseCase,
     private val downloadModel: DownloadTtsModelUseCase,
+    private val applicationScope: CoroutineScope,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(LibraryUiState())
     val uiState: StateFlow<LibraryUiState> = _uiState.asStateFlow()
@@ -73,7 +75,7 @@ class LibraryViewModel(
     }
 
     private fun requestTtsModelDownload(policy: TtsModelDownloadPolicy) {
-        viewModelScope.launch {
+        applicationScope.launch {
             try {
                 downloadModel(policy)
             } catch (cancelled: CancellationException) {

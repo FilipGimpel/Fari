@@ -115,9 +115,8 @@ fun AppNavigation() {
                     if (shouldPushOcrRoute(libraryBackStack)) libraryBackStack.add(OcrKey)
                 },
                 onNavigateToLibrary = {
-                    if (libraryBackStack.lastOrNull() == SetupKey) {
-                        libraryBackStack[libraryBackStack.lastIndex] = LibraryKey
-                    }
+                    val setupIndex = libraryBackStack.indexOf(SetupKey)
+                    if (setupIndex >= 0) libraryBackStack[setupIndex] = LibraryKey
                 },
             )
         }
@@ -130,16 +129,6 @@ fun AppNavigation() {
         entry<ImportKey> {
             DeckImportRoute(
                 onNavigateBack = { if (libraryBackStack.size > 1) libraryBackStack.removeLastOrNull() },
-                onImportCompleted = {
-                    val setupBelowImport = libraryBackStack.size > 1 &&
-                        libraryBackStack[libraryBackStack.lastIndex - 1] == SetupKey
-                    if (setupBelowImport) {
-                        libraryBackStack[libraryBackStack.lastIndex - 1] = LibraryKey
-                        libraryBackStack.removeLastOrNull()
-                    } else if (libraryBackStack.size > 1) {
-                        libraryBackStack.removeLastOrNull()
-                    }
-                },
             )
         }
         entry<StudyKey> { key ->
