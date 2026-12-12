@@ -34,6 +34,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,19 +52,13 @@ import com.gimpel.fari.core.domain.model.SideOrder
 import com.gimpel.fari.core.domain.model.SupportedSpeechLanguages
 import com.gimpel.fari.core.domain.model.TtsModelDownloadPolicy
 import com.gimpel.fari.core.domain.model.TtsModelStatus
-import com.gimpel.fari.core.domain.usecase.DownloadTtsModelUseCase
-import com.gimpel.fari.core.domain.usecase.ObserveTtsModelStatusUseCase
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
-import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
-import org.koin.core.qualifier.named
 
 @Composable
 fun LibraryRoute(
     onImport: () -> Unit,
     onDeckClick: (Long) -> Unit,
+    onOpenSetup: () -> Unit,
     scannerAvailable: Boolean,
     onScan: () -> Unit,
 ) {
@@ -81,37 +76,25 @@ fun LibraryRoute(
     }
     val viewModel: LibraryViewModel = koinViewModel()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val observeTtsModelStatus: ObserveTtsModelStatusUseCase = koinInject()
-    val downloadTtsModel: DownloadTtsModelUseCase = koinInject()
-    val applicationScope: CoroutineScope = koinInject(named("applicationScope"))
-    val ttsModelStatus = observeTtsModelStatus()
-    val modelStatus by ttsModelStatus.collectAsStateWithLifecycle()
-    val requestTtsModelDownload: (TtsModelDownloadPolicy) -> Unit = { policy ->
-        applicationScope.launch {
-            try {
-                downloadTtsModel(policy)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                // Scheduling failures are shown through the model status flow.
-            }
+    LaunchedEffect(state.isLoading, state.errorMessage, state.decks.isEmpty()) {
+        if (!state.isLoading && state.errorMessage == null && state.decks.isEmpty()) {
+            onOpenSetup()
         }
     }
     val showNotificationPermissionAction =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !notificationPermissionGranted
     LibraryScreen(
         state = state,
-        ttsModelStatus = modelStatus,
         onImport = onImport,
         onDeckClick = onDeckClick,
         onAction = viewModel::onAction,
         scannerAvailable = scannerAvailable,
         onScan = onScan,
         onDownloadOverMobileData = {
-            requestTtsModelDownload(TtsModelDownloadPolicy.AnyConnectedNetwork)
+            viewModel.onAction(LibraryAction.DownloadTtsModel(TtsModelDownloadPolicy.AnyConnectedNetwork))
         },
         onRetryTtsModel = {
-            requestTtsModelDownload(TtsModelDownloadPolicy.UnmeteredOnly)
+            viewModel.onAction(LibraryAction.DownloadTtsModel(TtsModelDownloadPolicy.UnmeteredOnly))
         },
         showNotificationPermissionAction = showNotificationPermissionAction,
         onRequestNotificationPermission = {
@@ -125,7 +108,6 @@ fun LibraryRoute(
 @Composable
 fun LibraryScreen(
     state: LibraryUiState,
-    ttsModelStatus: TtsModelStatus = TtsModelStatus.Ready,
     onImport: () -> Unit,
     onDeckClick: (Long) -> Unit,
     onAction: (LibraryAction) -> Unit,
@@ -140,19 +122,10 @@ fun LibraryScreen(
     when {
         state.isLoading -> LoadingLibrary()
         state.errorMessage != null -> LibraryError(state.errorMessage, onRetry = { onAction(LibraryAction.Retry) })
-        state.decks.isEmpty() -> EmptyStateScreen(
-            ttsModelStatus = ttsModelStatus,
-            onDownloadOverMobileData = onDownloadOverMobileData,
-            onRetryTtsModel = onRetryTtsModel,
-            showNotificationPermissionAction = showNotificationPermissionAction,
-            onRequestNotificationPermission = onRequestNotificationPermission,
-            onImportClick = onImport,
-            scannerAvailable = showScanAction,
-            onScan = onScan,
-        )
+        state.decks.isEmpty() -> LoadingLibrary()
         else -> ImportedLibraryScreen(
             decks = state.decks,
-            ttsModelStatus = ttsModelStatus,
+            ttsModelStatus = state.ttsModelStatus,
             onImportMore = onImport,
             onDeckClick = onDeckClick,
             onSettingsClick = { deckId -> onAction(LibraryAction.OpenDeckSettings(deckId)) },

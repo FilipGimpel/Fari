@@ -2,11 +2,16 @@ package com.gimpel.fari.feature.library.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gimpel.fari.core.domain.model.DeckPlaybackSettings
 import com.gimpel.fari.core.domain.model.DeckSummary
 import com.gimpel.fari.core.domain.repository.DeckRepository
-import com.gimpel.fari.core.domain.model.DeckPlaybackSettings
+import com.gimpel.fari.core.domain.model.TtsModelDownloadPolicy
+import com.gimpel.fari.core.domain.model.TtsModelStatus
+import com.gimpel.fari.core.domain.usecase.DownloadTtsModelUseCase
+import com.gimpel.fari.core.domain.usecase.ObserveTtsModelStatusUseCase
 import com.gimpel.fari.feature.library.domain.UpdateDeckPlaybackSettingsUseCase
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -21,6 +26,7 @@ data class LibraryUiState(
     val decks: List<DeckSummary> = emptyList(),
     val errorMessage: String? = null,
     val editingDeckId: Long? = null,
+    val ttsModelStatus: TtsModelStatus = TtsModelStatus.Ready,
 )
 
 sealed interface LibraryAction {
@@ -28,11 +34,15 @@ sealed interface LibraryAction {
     data class OpenDeckSettings(val deckId: Long) : LibraryAction
     data object DismissDeckSettings : LibraryAction
     data class SaveDeckSettings(val deckId: Long, val settings: DeckPlaybackSettings) : LibraryAction
+    data class DownloadTtsModel(val policy: TtsModelDownloadPolicy) : LibraryAction
 }
 
 class LibraryViewModel(
     private val repository: DeckRepository,
     private val updateDeckPlaybackSettings: UpdateDeckPlaybackSettingsUseCase,
+    private val observeModelStatus: ObserveTtsModelStatusUseCase,
+    private val downloadModel: DownloadTtsModelUseCase,
+    private val applicationScope: CoroutineScope,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(LibraryUiState())
     val uiState: StateFlow<LibraryUiState> = _uiState.asStateFlow()
@@ -42,6 +52,7 @@ class LibraryViewModel(
     private val persistedSettings = mutableMapOf<Long, DeckPlaybackSettings>()
 
     init {
+        observeTtsModelStatus()
         observeLibrary()
     }
 
@@ -51,6 +62,27 @@ class LibraryViewModel(
             is LibraryAction.OpenDeckSettings -> _uiState.update { it.copy(editingDeckId = action.deckId) }
             LibraryAction.DismissDeckSettings -> _uiState.update { it.copy(editingDeckId = null) }
             is LibraryAction.SaveDeckSettings -> saveDeckSettings(action.deckId, action.settings)
+            is LibraryAction.DownloadTtsModel -> requestTtsModelDownload(action.policy)
+        }
+    }
+
+    private fun observeTtsModelStatus() {
+        viewModelScope.launch {
+            observeModelStatus().collect { status ->
+                _uiState.update { it.copy(ttsModelStatus = status) }
+            }
+        }
+    }
+
+    private fun requestTtsModelDownload(policy: TtsModelDownloadPolicy) {
+        applicationScope.launch {
+            try {
+                downloadModel(policy)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Scheduling failures are shown through the model status flow.
+            }
         }
     }
 
@@ -97,7 +129,9 @@ class LibraryViewModel(
     private fun observeLibrary() {
         observeJob?.cancel()
         observeJob = viewModelScope.launch {
-            _uiState.value = LibraryUiState(isLoading = true)
+            _uiState.update {
+                it.copy(isLoading = true, decks = emptyList(), errorMessage = null, editingDeckId = null)
+            }
             try {
                 repository.observeLibrary().collect { decks ->
                     decks.forEach { persistedSettings[it.id] = it.settings }
@@ -109,7 +143,9 @@ class LibraryViewModel(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                _uiState.value = LibraryUiState(isLoading = false, errorMessage = error.message ?: "The library could not be loaded.")
+                _uiState.update {
+                    it.copy(isLoading = false, decks = emptyList(), errorMessage = error.message ?: "The library could not be loaded.")
+                }
             }
         }
     }

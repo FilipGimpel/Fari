@@ -50,9 +50,9 @@ import com.gimpel.fari.core.designsystem.FariDimensions
 import com.gimpel.fari.core.designsystem.FariTheme
 import com.gimpel.fari.core.domain.model.TtsModelStatus
 
-/** Empty library screen shown before the user imports their first deck. */
+/** First-run setup screen shown before the user imports their first deck. */
 @Composable
-fun EmptyStateScreen(
+fun SetupScreen(
     onAccountClick: () -> Unit = {},
     onHelpClick: () -> Unit = {},
     onImportClick: () -> Unit = {},
@@ -243,19 +243,19 @@ private fun AudioHeroGraphic(modifier: Modifier = Modifier) {
     }
 }
 
-@Preview(showBackground = true, name = "Empty library")
+@Preview(showBackground = true, name = "Setup")
 @Composable
-private fun EmptyStateScreenPreview() {
-    FariTheme(darkTheme = false) { EmptyStateScreen(
+private fun SetupScreenPreview() {
+    FariTheme(darkTheme = false) { SetupScreen(
         ttsModelStatus = TtsModelStatus.Downloading(0.27f),
         showNotificationPermissionAction = true
     ) }
 }
 
-@Preview(showBackground = true, name = "Empty library · Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(showBackground = true, name = "Setup · Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun EmptyStateScreenDarkPreview() {
-    FariTheme(darkTheme = true) { EmptyStateScreen(
+private fun SetupScreenDarkPreview() {
+    FariTheme(darkTheme = true) { SetupScreen(
         ttsModelStatus = TtsModelStatus.Downloading(0.27f),
         showNotificationPermissionAction = true
     ) }

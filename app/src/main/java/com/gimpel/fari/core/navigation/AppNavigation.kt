@@ -32,6 +32,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.gimpel.fari.feature.deckimport.presentation.DeckImportRoute
 import com.gimpel.fari.feature.library.presentation.LibraryRoute
+import com.gimpel.fari.feature.library.presentation.SetupRoute
 import com.gimpel.fari.feature.ocr.isOcrScannerAvailable
 import com.gimpel.fari.feature.ocr.presentation.OcrRoute
 import com.gimpel.fari.feature.study.presentation.StudyRoute
@@ -42,6 +43,9 @@ internal data object SessionsKey : NavKey
 
 @Serializable
 internal data object LibraryKey : NavKey
+
+@Serializable
+internal data object SetupKey : NavKey
 
 @Serializable
 internal data object SettingsKey : NavKey
@@ -55,7 +59,8 @@ private data class StudyKey(val deckId: Long) : NavKey
 @Serializable
 internal data object OcrKey : NavKey
 
-internal fun shouldPushOcrRoute(backStack: List<NavKey>): Boolean = backStack.lastOrNull() == LibraryKey
+internal fun shouldPushOcrRoute(backStack: List<NavKey>): Boolean =
+    backStack.lastOrNull() == LibraryKey || backStack.lastOrNull() == SetupKey
 
 internal fun shouldPopOcrRoute(backStack: List<NavKey>): Boolean =
     backStack.size > 1 && backStack.lastOrNull() == OcrKey
@@ -72,7 +77,7 @@ private enum class AppTab(
 @Composable
 fun AppNavigation() {
     val sessionsBackStack = rememberNavBackStack(SessionsKey)
-    val libraryBackStack = rememberNavBackStack(LibraryKey)
+    val libraryBackStack = rememberNavBackStack(SetupKey)
     val settingsBackStack = rememberNavBackStack(SettingsKey)
     var selectedTab by rememberSaveable { mutableStateOf(AppTab.LIBRARY) }
 
@@ -89,9 +94,29 @@ fun AppNavigation() {
             LibraryRoute(
                 onImport = { libraryBackStack.add(ImportKey) },
                 onDeckClick = { deckId -> libraryBackStack.add(StudyKey(deckId)) },
+                onOpenSetup = {
+                    if (libraryBackStack.lastOrNull() == LibraryKey) {
+                        libraryBackStack[libraryBackStack.lastIndex] = SetupKey
+                    }
+                },
                 scannerAvailable = scannerAvailable,
                 onScan = {
                     if (shouldPushOcrRoute(libraryBackStack)) libraryBackStack.add(OcrKey)
+                },
+            )
+        }
+        entry<SetupKey> {
+            val context = LocalContext.current
+            val scannerAvailable = remember(context) { isOcrScannerAvailable(context) }
+            SetupRoute(
+                onImport = { libraryBackStack.add(ImportKey) },
+                scannerAvailable = scannerAvailable,
+                onScan = {
+                    if (shouldPushOcrRoute(libraryBackStack)) libraryBackStack.add(OcrKey)
+                },
+                onNavigateToLibrary = {
+                    val setupIndex = libraryBackStack.indexOf(SetupKey)
+                    if (setupIndex >= 0) libraryBackStack[setupIndex] = LibraryKey
                 },
             )
         }
