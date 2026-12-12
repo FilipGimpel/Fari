@@ -327,7 +327,6 @@ plugins { id("kmp-library") }
 - Fat repository implementations — split into focused DataSources
 - Circular module dependencies — if A depends on B, B must not depend on A
 
-## References
-
-See skill: `compose-multiplatform-patterns` for UI patterns.
-See skill: `kotlin-coroutines-flows` for async patterns.
+## Other
+- Never inject usecases/repositories etc into Compose screens. 
+- If a screen requires UseCase/Repository etc. give it a viewmodel and make it call them via viewmodel
