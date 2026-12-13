@@ -176,7 +176,7 @@ internal class KokoroModelStore(
         val preparing = currentRun.firstOrNull { InstallKokoroModelWork.PREPARING_TAG in it.tags }
 
         if (download?.state == WorkInfo.State.ENQUEUED || download?.state == WorkInfo.State.RUNNING) {
-            if (!appContext.isConnectedToInternet()) {
+            if (!appContext.isConnectedToInternet() && !appContext.isConnectedToCellularData()) {
                 return TtsModelStatus.NoInternetConnection
             }
             if (InstallKokoroModelWork.ALLOW_CELLULAR_TAG !in download.tags &&
