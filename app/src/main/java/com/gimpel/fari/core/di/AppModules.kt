@@ -4,6 +4,7 @@ import com.gimpel.fari.core.data.local.DeckLocalDataSource
 import com.gimpel.fari.core.data.local.SqliteDeckLocalDataSource
 import com.gimpel.fari.core.data.repository.DeckRepositoryImpl
 import com.gimpel.fari.core.domain.repository.DeckRepository
+import com.gimpel.fari.core.domain.repository.TtsGenerationRepository
 import com.gimpel.fari.core.domain.usecase.DownloadTtsModelUseCase
 import com.gimpel.fari.core.domain.usecase.ObserveTtsModelStatusUseCase
 import com.gimpel.fari.feature.deckimport.data.AndroidAnkiExportSource
@@ -50,7 +51,7 @@ private val applicationScopeModule = module {
 
 private val domainModule = module {
     factory { PrepareAnkiImportUseCase(get(), get(), get(named("defaultDispatcher"))) }
-    factory { ConfirmDeckImportUseCase(get()) }
+    factory { ConfirmDeckImportUseCase(get(), get()) }
     factory { GetAvailableLanguagesUseCase() }
     factory { DetectLanguageUseCase(get()) }
     factory { UpdateDeckPlaybackSettingsUseCase(get()) }
@@ -60,7 +61,7 @@ private val domainModule = module {
 
 private val presentationModule = module {
     viewModel { ImportViewModel(get(), get(), get(), get(), get()) }
-    viewModel { LibraryViewModel(get(), get(), get(), get(), get(named("applicationScope"))) }
+    viewModel { LibraryViewModel(get(), get(), get(), get(), get(), get(named("applicationScope"))) }
     viewModel { SetupViewModel(get(), get(), get(), get(named("applicationScope"))) }
 }
 

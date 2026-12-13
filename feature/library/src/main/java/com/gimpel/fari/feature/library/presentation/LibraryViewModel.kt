@@ -2,17 +2,19 @@ package com.gimpel.fari.feature.library.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.gimpel.fari.core.domain.model.DeckPlaybackSettings
 import com.gimpel.fari.core.domain.model.DeckSummary
+import com.gimpel.fari.core.domain.model.DeckPlaybackSettings
+import com.gimpel.fari.core.domain.model.TtsGenerationQueueState
 import com.gimpel.fari.core.domain.repository.DeckRepository
+import com.gimpel.fari.core.domain.repository.TtsGenerationRepository
 import com.gimpel.fari.core.domain.model.TtsModelDownloadPolicy
 import com.gimpel.fari.core.domain.model.TtsModelStatus
 import com.gimpel.fari.core.domain.usecase.DownloadTtsModelUseCase
 import com.gimpel.fari.core.domain.usecase.ObserveTtsModelStatusUseCase
 import com.gimpel.fari.feature.library.domain.UpdateDeckPlaybackSettingsUseCase
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,6 +28,7 @@ data class LibraryUiState(
     val decks: List<DeckSummary> = emptyList(),
     val errorMessage: String? = null,
     val editingDeckId: Long? = null,
+    val ttsGenerationQueue: TtsGenerationQueueState = TtsGenerationQueueState(),
     val ttsModelStatus: TtsModelStatus = TtsModelStatus.Ready,
 )
 
@@ -34,12 +37,19 @@ sealed interface LibraryAction {
     data class OpenDeckSettings(val deckId: Long) : LibraryAction
     data object DismissDeckSettings : LibraryAction
     data class SaveDeckSettings(val deckId: Long, val settings: DeckPlaybackSettings) : LibraryAction
+    data class GenerateAudio(val deckId: Long) : LibraryAction
+    data class MoveQueuedDeckToTop(val deckId: Long) : LibraryAction
+    data class RemoveQueuedDeck(val deckId: Long) : LibraryAction
+    data object PauseGeneration : LibraryAction
+    data object StopGeneration : LibraryAction
+    data class ResumeGeneration(val deckId: Long) : LibraryAction
     data class DownloadTtsModel(val policy: TtsModelDownloadPolicy) : LibraryAction
 }
 
 class LibraryViewModel(
     private val repository: DeckRepository,
     private val updateDeckPlaybackSettings: UpdateDeckPlaybackSettingsUseCase,
+    private val ttsGenerationRepository: TtsGenerationRepository,
     private val observeModelStatus: ObserveTtsModelStatusUseCase,
     private val downloadModel: DownloadTtsModelUseCase,
     private val applicationScope: CoroutineScope,
@@ -50,10 +60,12 @@ class LibraryViewModel(
     private val pendingSettings = mutableMapOf<Long, DeckPlaybackSettings>()
     private val settingsSaveJobs = mutableMapOf<Long, Job>()
     private val persistedSettings = mutableMapOf<Long, DeckPlaybackSettings>()
+    private var observeGenerationJob: Job? = null
 
     init {
-        observeTtsModelStatus()
         observeLibrary()
+        observeGenerationQueue()
+        observeTtsModelStatus()
     }
 
     fun onAction(action: LibraryAction) {
@@ -62,6 +74,12 @@ class LibraryViewModel(
             is LibraryAction.OpenDeckSettings -> _uiState.update { it.copy(editingDeckId = action.deckId) }
             LibraryAction.DismissDeckSettings -> _uiState.update { it.copy(editingDeckId = null) }
             is LibraryAction.SaveDeckSettings -> saveDeckSettings(action.deckId, action.settings)
+            is LibraryAction.GenerateAudio -> updateGenerationQueue { ttsGenerationRepository.enqueueDeck(action.deckId) }
+            is LibraryAction.MoveQueuedDeckToTop -> updateGenerationQueue { ttsGenerationRepository.enqueueDeck(action.deckId) }
+            is LibraryAction.RemoveQueuedDeck -> updateGenerationQueue { ttsGenerationRepository.removeFromQueue(action.deckId) }
+            LibraryAction.PauseGeneration -> updateGenerationQueue { ttsGenerationRepository.pause() }
+            LibraryAction.StopGeneration -> updateGenerationQueue { ttsGenerationRepository.stop() }
+            is LibraryAction.ResumeGeneration -> updateGenerationQueue { ttsGenerationRepository.resume(action.deckId) }
             is LibraryAction.DownloadTtsModel -> requestTtsModelDownload(action.policy)
         }
     }
@@ -82,6 +100,28 @@ class LibraryViewModel(
                 throw cancelled
             } catch (_: Exception) {
                 // Scheduling failures are shown through the model status flow.
+            }
+        }
+    }
+
+    private fun observeGenerationQueue() {
+        observeGenerationJob?.cancel()
+        observeGenerationJob = viewModelScope.launch {
+            ttsGenerationRepository.queueState.collect { queue ->
+                _uiState.update { it.copy(ttsGenerationQueue = queue) }
+            }
+        }
+    }
+
+    private fun updateGenerationQueue(update: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                update()
+                _uiState.update { it.copy(errorMessage = null) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _uiState.update { it.copy(errorMessage = error.message ?: "Audio generation could not be updated.") }
             }
         }
     }
@@ -144,7 +184,11 @@ class LibraryViewModel(
                 throw cancelled
             } catch (error: Exception) {
                 _uiState.update {
-                    it.copy(isLoading = false, decks = emptyList(), errorMessage = error.message ?: "The library could not be loaded.")
+                    it.copy(
+                        isLoading = false,
+                        decks = emptyList(),
+                        errorMessage = error.message ?: "The library could not be loaded.",
+                    )
                 }
             }
         }

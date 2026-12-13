@@ -2,6 +2,9 @@ package com.gimpel.fari.feature.study.data
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
@@ -44,11 +47,15 @@ internal data class CachedPcmAudio(
     }
 }
 
+internal data class TtsAudioCacheChange(val text: String, val languageCode: String)
+
 internal class TtsAudioCache(
     private val directory: File,
     private val ioDispatcher: CoroutineDispatcher,
 ) {
     private val temporaryCleanupMutex = Mutex()
+    private val mutableChanges = MutableSharedFlow<TtsAudioCacheChange>(extraBufferCapacity = 32)
+    val changes: SharedFlow<TtsAudioCacheChange> = mutableChanges.asSharedFlow()
     @Volatile private var temporaryFilesCleaned = false
 
     fun keyFor(
@@ -108,12 +115,49 @@ internal class TtsAudioCache(
         }
     }
 
-    suspend fun write(key: String, audio: CachedPcmAudio) {
+    suspend fun contains(key: String): Boolean = withContext(ioDispatcher) {
+        val file = cacheFile(key)
         try {
+            cleanupTemporaryFilesOnce()
+            if (!file.isFile) return@withContext false
+            DataInputStream(BufferedInputStream(FileInputStream(file))).use { input ->
+                if (input.readInt() != FILE_MAGIC || input.readInt() != FILE_VERSION) {
+                    throw IOException("Unsupported TTS audio cache file.")
+                }
+                val sampleRate = input.readInt()
+                val sampleCount = input.readInt()
+                val expectedLength = HEADER_BYTES + sampleCount.toLong() * Short.SIZE_BYTES + Int.SIZE_BYTES
+                if (sampleRate <= 0 || sampleCount <= 0 || file.length() != expectedLength) {
+                    throw IOException("Invalid TTS audio cache file.")
+                }
+
+                val checksum = CRC32().apply {
+                    updateInt(sampleRate)
+                    updateInt(sampleCount)
+                }
+                repeat(sampleCount) { index ->
+                    if (index % IO_CHECK_INTERVAL == 0) currentCoroutineContext().ensureActive()
+                    checksum.updateShort(input.readShort())
+                }
+                val storedChecksum = input.readInt().toLong() and 0xffff_ffffL
+                if (checksum.value != storedChecksum) throw IOException("Corrupt TTS audio cache file.")
+                currentCoroutineContext().ensureActive()
+                true
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            runCatching { file.delete() }
+            false
+        }
+    }
+
+    suspend fun write(key: String, audio: CachedPcmAudio, text: String, languageCode: String): Boolean {
+        val saved = try {
             withContext(ioDispatcher) {
                 cleanupTemporaryFilesOnce()
-                if (audio.sampleRate <= 0 || audio.samples.isEmpty()) return@withContext
-                if (!directory.isDirectory && !directory.mkdirs()) return@withContext
+                if (audio.sampleRate <= 0 || audio.samples.isEmpty()) return@withContext false
+                if (!directory.isDirectory && !directory.mkdirs()) return@withContext false
 
                 val destination = cacheFile(key)
                 val temporary = File(directory, "$key.${UUID.randomUUID()}.part")
@@ -139,6 +183,7 @@ internal class TtsAudioCache(
                     if (!temporary.renameTo(destination)) {
                         throw IOException("Could not publish TTS audio cache file.")
                     }
+                    true
                 } finally {
                     temporary.delete()
                 }
@@ -147,7 +192,10 @@ internal class TtsAudioCache(
             throw cancelled
         } catch (_: Exception) {
             // Cached audio is optional; playback must continue if storage is unavailable.
+            false
         }
+        if (saved) mutableChanges.emit(TtsAudioCacheChange(text, languageCode))
+        return saved
     }
 
     private suspend fun cleanupTemporaryFilesOnce() {

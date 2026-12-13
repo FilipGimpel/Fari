@@ -328,5 +328,5 @@ plugins { id("kmp-library") }
 - Circular module dependencies — if A depends on B, B must not depend on A
 
 ## Other
-- Never inject usecases/repositories etc into Compose screens. 
+- Never inject usecases/repositories etc into Compose screens.
 - If a screen requires UseCase/Repository etc. give it a viewmodel and make it call them via viewmodel
