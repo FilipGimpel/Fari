@@ -4,6 +4,7 @@ import com.gimpel.fari.core.data.local.DeckLocalDataSource
 import com.gimpel.fari.core.data.local.SqliteDeckLocalDataSource
 import com.gimpel.fari.core.data.repository.DeckRepositoryImpl
 import com.gimpel.fari.core.domain.repository.DeckRepository
+import com.gimpel.fari.core.domain.repository.TtsGenerationRepository
 import com.gimpel.fari.core.domain.usecase.DownloadTtsModelUseCase
 import com.gimpel.fari.core.domain.usecase.ObserveTtsModelStatusUseCase
 import com.gimpel.fari.feature.deckimport.data.AndroidAnkiExportSource
@@ -18,6 +19,7 @@ import com.gimpel.fari.feature.deckimport.domain.PrepareAnkiImportUseCase
 import com.gimpel.fari.feature.deckimport.domain.TextLanguageIdentifier
 import com.gimpel.fari.feature.deckimport.presentation.ImportViewModel
 import com.gimpel.fari.feature.library.presentation.LibraryViewModel
+import com.gimpel.fari.feature.library.presentation.SetupViewModel
 import com.gimpel.fari.feature.library.domain.UpdateDeckPlaybackSettingsUseCase
 import com.gimpel.fari.feature.ocr.di.ocrModule
 import com.gimpel.fari.feature.study.di.studyModule
@@ -59,7 +61,8 @@ private val domainModule = module {
 
 private val presentationModule = module {
     viewModel { ImportViewModel(get(), get(), get(), get(), get()) }
-    viewModel { LibraryViewModel(get(), get(), get()) }
+    viewModel { LibraryViewModel(get(), get(), get(), get(), get(), get(named("applicationScope"))) }
+    viewModel { SetupViewModel(get(), get(), get(), get(named("applicationScope"))) }
 }
 
 val appModules = listOf(applicationScopeModule, dataModule, domainModule, presentationModule, ocrModule, studyModule)

@@ -6,6 +6,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
+import androidx.work.workDataOf
 import com.gimpel.fari.core.domain.model.TtsModelDownloadPolicy
 import java.io.File
 import java.util.UUID
@@ -20,6 +21,7 @@ import java.util.UUID
 internal object InstallKokoroModelWork {
     const val WORK_NAME = "kokoro-model-install"
     const val DOWNLOAD_TAG = "kokoro-model-download"
+    const val ALLOW_CELLULAR_TAG = "kokoro-model-allow-cellular"
     const val PREPARING_TAG = "kokoro-model-preparing"
 
     const val KEY_DONE_BYTES = "done_bytes"
@@ -27,6 +29,7 @@ internal object InstallKokoroModelWork {
     /** Holds [UNKNOWN_TOTAL] while the total size is not known. */
     const val KEY_TOTAL_BYTES = "total_bytes"
     const val KEY_ERROR_MESSAGE = "error_message"
+    const val KEY_ALLOW_CELLULAR = "allow_cellular"
     const val UNKNOWN_TOTAL = -1L
 
     private const val RUN_TAG_PREFIX = "kokoro-model-run-"
@@ -63,15 +66,21 @@ internal object InstallKokoroModelWork {
         runFile.ensureParentDirectory()
         runFile.writeText(runId)
 
-        val download = OneTimeWorkRequestBuilder<KokoroDownloadWorker>()
+        val downloadBuilder = OneTimeWorkRequestBuilder<KokoroDownloadWorker>()
             .setConstraints(
                 Constraints.Builder()
-                    .setRequiredNetworkType(downloadPolicy.toWorkManagerNetworkType())
+                    .setRequiredNetworkType(NetworkType.CONNECTED)
                     .build(),
+            )
+            .setInputData(
+                workDataOf(KEY_ALLOW_CELLULAR to (downloadPolicy == TtsModelDownloadPolicy.AnyConnectedNetwork)),
             )
             .addTag(DOWNLOAD_TAG)
             .addTag(runTag)
-            .build()
+        if (downloadPolicy == TtsModelDownloadPolicy.AnyConnectedNetwork) {
+            downloadBuilder.addTag(ALLOW_CELLULAR_TAG)
+        }
+        val download = downloadBuilder.build()
         val preparing = OneTimeWorkRequestBuilder<KokoroPrepareWorker>()
             .addTag(PREPARING_TAG)
             .addTag(runTag)
@@ -88,11 +97,6 @@ internal object InstallKokoroModelWork {
     }
 
     private fun runIdFile(context: Context) = File(context.noBackupFilesDir, RUN_ID_FILE_PATH)
-
-    private fun TtsModelDownloadPolicy.toWorkManagerNetworkType(): NetworkType = when (this) {
-        TtsModelDownloadPolicy.UnmeteredOnly -> NetworkType.UNMETERED
-        TtsModelDownloadPolicy.AnyConnectedNetwork -> NetworkType.CONNECTED
-    }
 
     private fun File.ensureParentDirectory() {
         val parent = parentFile

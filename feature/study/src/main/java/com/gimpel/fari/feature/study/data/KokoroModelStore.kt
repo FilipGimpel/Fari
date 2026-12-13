@@ -1,6 +1,9 @@
 package com.gimpel.fari.feature.study.data
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.WorkInfo
@@ -35,6 +38,7 @@ internal class KokoroModelStore(
     override val status: StateFlow<TtsModelStatus> = mutableStatus.asStateFlow()
 
     init {
+        observeNetworkChanges()
         scope.launch {
             workManager.getWorkInfosForUniqueWorkFlow(InstallKokoroModelWork.WORK_NAME).collect { workInfos ->
                 mutableStatus.value = statusFor(workInfos)
@@ -62,7 +66,7 @@ internal class KokoroModelStore(
         val hasUnfinishedInstall = currentRun.any { !it.state.isFinished }
 
         if (policy == TtsModelDownloadPolicy.UnmeteredOnly &&
-            mutableStatus.value is TtsModelStatus.WaitingForWifi && !replaceLegacyDownload
+            mutableStatus.value is TtsModelStatus.WaitingForMobileData && !replaceLegacyDownload
         ) {
             return@withLock
         }
@@ -76,7 +80,12 @@ internal class KokoroModelStore(
             policy == TtsModelDownloadPolicy.UnmeteredOnly -> ExistingWorkPolicy.KEEP
             else -> ExistingWorkPolicy.REPLACE
         }
-        mutableStatus.value = TtsModelStatus.Downloading(progress = null)
+        mutableStatus.value = when {
+            !appContext.isConnectedToInternet() -> TtsModelStatus.NoInternetConnection
+            policy == TtsModelDownloadPolicy.UnmeteredOnly && appContext.isConnectedToCellularData() ->
+                TtsModelStatus.WaitingForMobileData
+            else -> TtsModelStatus.Downloading(progress = null)
+        }
         try {
             InstallKokoroModelWork.enqueue(appContext, policy, workPolicy)
             if (workPolicy == ExistingWorkPolicy.KEEP) {
@@ -93,6 +102,53 @@ internal class KokoroModelStore(
 
     fun installedModelDirectory(): File? = KokoroModelFiles.installedDirectory(appContext)
 
+    private fun observeNetworkChanges() {
+        val connectivityManager = appContext.getSystemService(ConnectivityManager::class.java) ?: return
+        connectivityManager.registerDefaultNetworkCallback(
+            object : ConnectivityManager.NetworkCallback() {
+                override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                    scope.launch { handleNetworkCapabilitiesChanged(capabilities) }
+                }
+
+                override fun onLost(network: Network) {
+                    scope.launch { refreshStatus() }
+                }
+            },
+        )
+    }
+
+    private suspend fun handleNetworkCapabilitiesChanged(capabilities: NetworkCapabilities) = enqueueMutex.withLock {
+        val workInfos = workManager.getWorkInfosForUniqueWorkFlow(InstallKokoroModelWork.WORK_NAME).first()
+        val activeDownload = InstallKokoroModelWork.currentRunInfos(appContext, workInfos)
+            .firstOrNull { InstallKokoroModelWork.DOWNLOAD_TAG in it.tags && !it.state.isFinished }
+        val cellularApproved = activeDownload != null &&
+            InstallKokoroModelWork.ALLOW_CELLULAR_TAG in activeDownload.tags
+        val isCellularOnly = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) &&
+            !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+        val canResumeRetry = activeDownload != null &&
+            activeDownload.state == WorkInfo.State.ENQUEUED &&
+            activeDownload.runAttemptCount > 0 &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) &&
+            (!isCellularOnly || cellularApproved)
+
+        if (canResumeRetry) {
+            mutableStatus.value = TtsModelStatus.Downloading(progress = null)
+            InstallKokoroModelWork.enqueue(
+                appContext,
+                TtsModelDownloadPolicy.UnmeteredOnly,
+                ExistingWorkPolicy.REPLACE,
+            )
+        } else {
+            mutableStatus.value = statusFor(workInfos)
+        }
+    }
+
+    private suspend fun refreshStatus() = enqueueMutex.withLock {
+        val workInfos = workManager.getWorkInfosForUniqueWorkFlow(InstallKokoroModelWork.WORK_NAME).first()
+        mutableStatus.value = statusFor(workInfos)
+    }
+
     private fun initialStatus(): TtsModelStatus =
         if (KokoroModelFiles.isInstalled(appContext)) TtsModelStatus.Ready else TtsModelStatus.Missing
 
@@ -101,7 +157,9 @@ internal class KokoroModelStore(
         val currentRun = InstallKokoroModelWork.currentRunInfos(appContext, workInfos)
         if (currentRun.isEmpty()) {
             return mutableStatus.value.takeIf {
-                it is TtsModelStatus.Downloading || it is TtsModelStatus.Preparing || it is TtsModelStatus.Failed
+                it is TtsModelStatus.Downloading || it is TtsModelStatus.Preparing ||
+                    it is TtsModelStatus.Failed || it is TtsModelStatus.NoInternetConnection ||
+                    it is TtsModelStatus.WaitingForMobileData
             } ?: TtsModelStatus.Missing
         }
 
@@ -118,6 +176,14 @@ internal class KokoroModelStore(
         val preparing = currentRun.firstOrNull { InstallKokoroModelWork.PREPARING_TAG in it.tags }
 
         if (download?.state == WorkInfo.State.ENQUEUED || download?.state == WorkInfo.State.RUNNING) {
+            if (!appContext.isConnectedToInternet() && !appContext.isConnectedToCellularData()) {
+                return TtsModelStatus.NoInternetConnection
+            }
+            if (InstallKokoroModelWork.ALLOW_CELLULAR_TAG !in download.tags &&
+                appContext.isConnectedToCellularData()
+            ) {
+                return TtsModelStatus.WaitingForMobileData
+            }
             return TtsModelStatus.Downloading(download.progress.progressFraction())
         }
         if (download?.state == WorkInfo.State.SUCCEEDED && preparing?.state == WorkInfo.State.SUCCEEDED) {
