@@ -86,9 +86,11 @@ internal class KokoroDownloadWorker(
     workType = WorkType.DOWNLOAD,
     fallbackError = "The voice model download failed.",
 ) {
-    override fun shouldRunStage(): Boolean =
-        inputData.getBoolean(InstallKokoroModelWork.KEY_ALLOW_CELLULAR, false) ||
+    override fun shouldRunStage(): Boolean {
+        if (!applicationContext.isConnectedToInternet()) return false
+        return inputData.getBoolean(InstallKokoroModelWork.KEY_ALLOW_CELLULAR, false) ||
             !applicationContext.isConnectedToCellularData()
+    }
 
     override suspend fun runStage(onProgress: suspend (done: Long, total: Long?) -> Unit) {
         KokoroModelFiles.downloadSnapshot(applicationContext, onProgress)
@@ -121,6 +123,14 @@ internal fun Context.isConnectedToCellularData(): Boolean {
     val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return false
     return capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) &&
         !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+}
+
+internal fun Context.isConnectedToInternet(): Boolean {
+    val connectivityManager = getSystemService(ConnectivityManager::class.java) ?: return false
+    val network = connectivityManager.activeNetwork ?: return false
+    val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return false
+    return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
 }
 
 private fun progressText(doneBytes: Long, totalBytes: Long?, verb: String): String {

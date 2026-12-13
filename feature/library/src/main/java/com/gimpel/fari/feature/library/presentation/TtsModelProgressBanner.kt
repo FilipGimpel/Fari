@@ -1,5 +1,7 @@
 package com.gimpel.fari.feature.library.presentation
 
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,6 +15,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.WifiOff
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -26,8 +29,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import com.gimpel.fari.core.designsystem.FariDimensions
+import com.gimpel.fari.core.designsystem.FariTheme
 import com.gimpel.fari.core.domain.model.TtsModelStatus
 
 @Composable
@@ -39,6 +44,7 @@ internal fun TtsModelProgressBanner(
     onRequestNotificationPermission: () -> Unit,
 ) {
     when (status) {
+        TtsModelStatus.NoInternetConnection -> NoInternetConnectionBanner()
         TtsModelStatus.WaitingForMobileData -> MobileDataPausedBanner(onDownloadOverMobileData)
         is TtsModelStatus.Failed -> StatusBanner(
             title = "Voice model setup failed",
@@ -63,6 +69,57 @@ internal fun TtsModelProgressBanner(
         )
         TtsModelStatus.Missing,
         TtsModelStatus.Ready -> Unit
+    }
+}
+
+@Composable
+private fun NoInternetConnectionBanner() {
+    val context = LocalContext.current
+    BannerCard {
+        Column(
+            Modifier.fillMaxWidth().padding(FariDimensions.space16),
+            verticalArrangement = Arrangement.spacedBy(FariDimensions.space12),
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.Outlined.WifiOff,
+                    contentDescription = null,
+                    modifier = Modifier.size(FariDimensions.iconLarge),
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+                Column(
+                    Modifier.weight(1f).padding(start = FariDimensions.space12),
+                    verticalArrangement = Arrangement.spacedBy(FariDimensions.space4),
+                ) {
+                    Text(
+                        "No internet connection",
+                        color = MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Text(
+                        "Connect to Wi-Fi or mobile data to download the voice",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+            FilledTonalButton(
+                onClick = { context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS)) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = CircleShape,
+                contentPadding = PaddingValues(horizontal = FariDimensions.space20),
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.tertiary,
+                ),
+            ) {
+                Text("Open network settings", modifier = Modifier.weight(1f))
+                Icon(Icons.Outlined.Settings, contentDescription = null)
+            }
+        }
     }
 }
 
@@ -153,14 +210,57 @@ private fun StatusBanner(
 }
 
 @Composable
-@Preview
+@Preview(showBackground = true)
 fun ProgressBannerPreview() {
-    ProgressBanner(
-        stage = "Downloading",
-        progress = 0.5f,
-        showNotificationPermissionAction = true,
-        onRequestNotificationPermission = { }
-    )
+    FariTheme {
+        ProgressBanner(
+            stage = "Downloading",
+            progress = 0.5f,
+            showNotificationPermissionAction = true,
+            onRequestNotificationPermission = { },
+        )
+    }
+}
+
+@Composable
+@Preview(showBackground = true)
+fun PreparingBannerPreview() {
+    FariTheme {
+        ProgressBanner(
+            stage = "Preparing",
+            progress = null,
+            showNotificationPermissionAction = false,
+            onRequestNotificationPermission = { },
+        )
+    }
+}
+
+@Composable
+@Preview(showBackground = true)
+fun MobileDataPausedBannerPreview() {
+    FariTheme { MobileDataPausedBanner(onDownloadOverMobileData = { }) }
+}
+
+@Composable
+@Preview(showBackground = true)
+fun NoInternetConnectionBannerPreview() {
+    FariTheme { NoInternetConnectionBanner() }
+}
+
+@Composable
+@Preview(showBackground = true)
+fun FailedBannerPreview() {
+    FariTheme {
+        StatusBanner(
+            title = "Voice model setup failed",
+            detail = "The voice model could not be prepared.",
+            action = "Retry setup",
+            onAction = { },
+            isError = true,
+            secondaryAction = "Download over cellular data anyway",
+            onSecondaryAction = { },
+        )
+    }
 }
 
 @Composable

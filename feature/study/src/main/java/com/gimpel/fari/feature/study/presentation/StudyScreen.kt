@@ -1,9 +1,11 @@
 package com.gimpel.fari.feature.study.presentation
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +26,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Replay
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.WifiOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -158,6 +161,7 @@ private fun ModelSetupContent(
     onDownloadOverMobileData: () -> Unit,
 ) {
     val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -173,6 +177,24 @@ private fun ModelSetupContent(
         Text("Model weights are licensed under Apache 2.0.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         TextButton(onClick = { uriHandler.openUri(MODEL_LICENSE_URL) }) { Text("Read model license") }
         when (status) {
+            TtsModelStatus.NoInternetConnection -> {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.WifiOff, contentDescription = null)
+                    Text(
+                        "Connect to Wi-Fi or mobile data to download the voice",
+                        modifier = Modifier.padding(start = FariDimensions.space8),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                Button(
+                    onClick = { context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS)) },
+                    shape = CircleShape,
+                ) {
+                    Text("Open network settings")
+                    Icon(Icons.Outlined.Settings, contentDescription = null)
+                }
+            }
             TtsModelStatus.WaitingForMobileData -> {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.WifiOff, contentDescription = null)
