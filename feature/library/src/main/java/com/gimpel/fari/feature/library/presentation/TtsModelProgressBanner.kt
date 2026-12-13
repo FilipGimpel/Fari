@@ -88,12 +88,12 @@ private fun MobileDataPausedBanner(onDownloadOverMobileData: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(FariDimensions.space4),
                 ) {
                     Text(
-                        "Voice model download paused",
+                        "Voice setup paused",
                         color = MaterialTheme.colorScheme.onSurface,
                         style = MaterialTheme.typography.titleSmall,
                     )
                     Text(
-                        "You're connected to mobile data. Download over cellular data anyway?",
+                        "Waiting for Wi-Fi to save mobile data",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -109,7 +109,7 @@ private fun MobileDataPausedBanner(onDownloadOverMobileData: () -> Unit) {
                     contentColor = MaterialTheme.colorScheme.tertiary,
                 ),
             ) {
-                Text("Download over cellular data anyway", modifier = Modifier.weight(1f))
+                Text("Download with mobile data", modifier = Modifier.weight(1f))
                 Icon(Icons.Outlined.FileDownload, contentDescription = null)
             }
         }
