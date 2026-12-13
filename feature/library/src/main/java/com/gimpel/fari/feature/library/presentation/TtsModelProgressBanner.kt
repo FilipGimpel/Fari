@@ -257,7 +257,6 @@ fun FailedBannerPreview() {
             action = "Retry setup",
             onAction = { },
             isError = true,
-            secondaryAction = "Download over cellular data anyway",
             onSecondaryAction = { },
         )
     }
