@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.gimpel.fari.core.domain.model.StudyCard
 import com.gimpel.fari.core.domain.model.StudyDeck
 import com.gimpel.fari.core.domain.model.SupportedSpeechLanguages
+import com.gimpel.fari.core.domain.model.TtsModelDownloadPolicy
 import com.gimpel.fari.core.domain.model.TtsModelStatus
 import com.gimpel.fari.feature.study.domain.CreateStudySessionUseCase
 import com.gimpel.fari.core.domain.usecase.DownloadTtsModelUseCase
@@ -50,6 +51,7 @@ sealed interface StudyAction {
     data object Replay : StudyAction
     data object StopSpeech : StudyAction
     data object DownloadModel : StudyAction
+    data object DownloadModelOverMobileData : StudyAction
 }
 
 class StudyViewModel(
@@ -94,7 +96,8 @@ class StudyViewModel(
                 cancelAutoPlay()
                 stopSpeech()
             }
-            StudyAction.DownloadModel -> downloadVoiceModel()
+            StudyAction.DownloadModel -> downloadVoiceModel(TtsModelDownloadPolicy.UnmeteredOnly)
+            StudyAction.DownloadModelOverMobileData -> downloadVoiceModel(TtsModelDownloadPolicy.AnyConnectedNetwork)
         }
     }
 
@@ -279,14 +282,14 @@ class StudyViewModel(
         mutableState.update { it.copy(isSpeaking = false) }
     }
 
-    private fun downloadVoiceModel() {
+    private fun downloadVoiceModel(policy: TtsModelDownloadPolicy) {
         if (mutableState.value.modelStatus is TtsModelStatus.Downloading ||
             mutableState.value.modelStatus is TtsModelStatus.Preparing
         ) return
         viewModelScope.launch {
             try {
                 mutableState.update { it.copy(errorMessage = null) }
-                downloadModel()
+                downloadModel(policy)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {

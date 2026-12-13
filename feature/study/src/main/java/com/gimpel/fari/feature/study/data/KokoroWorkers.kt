@@ -1,6 +1,8 @@
 package com.gimpel.fari.feature.study.data
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
@@ -30,19 +32,28 @@ internal abstract class KokoroStageWorker(
     /** Called after [runStage] completes without error. */
     protected open fun onSuccess() = Unit
 
-    final override suspend fun doWork(): Result = try {
-        reportProgress(doneBytes = 0L, totalBytes = null)
-        withContext(Dispatchers.IO) {
-            runStage(::reportProgress)
+    /** Allows a stage to pause before it starts while keeping its work request enqueued. */
+    protected open fun shouldRunStage(): Boolean = true
+
+    final override suspend fun doWork(): Result {
+        return try {
+            if (!shouldRunStage()) {
+                Result.retry()
+            } else {
+                reportProgress(doneBytes = 0L, totalBytes = null)
+                withContext(Dispatchers.IO) {
+                    runStage(::reportProgress)
+                }
+                onSuccess()
+                Result.success()
+            }
+        } catch (e: CancellationException) {
+            throw e // Must propagate; the generic catch below would swallow it.
+        } catch (e: Exception) {
+            val message = e.message ?: fallbackError
+            TtsModelNotifications.showFailure(applicationContext, message)
+            Result.failure(workDataOf(InstallKokoroModelWork.KEY_ERROR_MESSAGE to message))
         }
-        onSuccess()
-        Result.success()
-    } catch (e: CancellationException) {
-        throw e // Must propagate; the generic catch below would swallow it.
-    } catch (e: Exception) {
-        val message = e.message ?: fallbackError
-        TtsModelNotifications.showFailure(applicationContext, message)
-        Result.failure(workDataOf(InstallKokoroModelWork.KEY_ERROR_MESSAGE to message))
     }
 
     private suspend fun reportProgress(doneBytes: Long, totalBytes: Long?) {
@@ -75,6 +86,10 @@ internal class KokoroDownloadWorker(
     workType = WorkType.DOWNLOAD,
     fallbackError = "The voice model download failed.",
 ) {
+    override fun shouldRunStage(): Boolean =
+        inputData.getBoolean(InstallKokoroModelWork.KEY_ALLOW_CELLULAR, false) ||
+            !applicationContext.isConnectedToCellularData()
+
     override suspend fun runStage(onProgress: suspend (done: Long, total: Long?) -> Unit) {
         KokoroModelFiles.downloadSnapshot(applicationContext, onProgress)
     }
@@ -99,6 +114,14 @@ internal class KokoroPrepareWorker(
 }
 
 private const val BYTES_PER_MB = 1_000_000L
+
+internal fun Context.isConnectedToCellularData(): Boolean {
+    val connectivityManager = getSystemService(ConnectivityManager::class.java) ?: return false
+    val network = connectivityManager.activeNetwork ?: return false
+    val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return false
+    return capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) &&
+        !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+}
 
 private fun progressText(doneBytes: Long, totalBytes: Long?, verb: String): String {
     val doneMb = doneBytes / BYTES_PER_MB
