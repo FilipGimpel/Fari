@@ -1,13 +1,16 @@
 package com.gimpel.fari.feature.study.presentation
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,14 +23,19 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Replay
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.WifiOff
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -133,6 +141,7 @@ fun StudyScreen(
                 modifier = Modifier.fillMaxSize().padding(padding).padding(FariDimensions.space24),
                 status = state.modelStatus,
                 onDownload = { onAction(StudyAction.DownloadModel) },
+                onDownloadOverMobileData = { onAction(StudyAction.DownloadModelOverMobileData) },
             )
             else -> StudyCardContent(
                 modifier = Modifier.fillMaxSize().padding(padding).padding(FariDimensions.space20),
@@ -149,8 +158,10 @@ private fun ModelSetupContent(
     modifier: Modifier,
     status: TtsModelStatus,
     onDownload: () -> Unit,
+    onDownloadOverMobileData: () -> Unit,
 ) {
     val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -166,6 +177,48 @@ private fun ModelSetupContent(
         Text("Model weights are licensed under Apache 2.0.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         TextButton(onClick = { uriHandler.openUri(MODEL_LICENSE_URL) }) { Text("Read model license") }
         when (status) {
+            TtsModelStatus.NoInternetConnection -> {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.WifiOff, contentDescription = null)
+                    Text(
+                        "Connect to Wi-Fi or mobile data to download the voice",
+                        modifier = Modifier.padding(start = FariDimensions.space8),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                Button(
+                    onClick = { context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS)) },
+                    shape = CircleShape,
+                ) {
+                    Text("Open network settings")
+                    Icon(Icons.Outlined.Settings, contentDescription = null)
+                }
+            }
+            TtsModelStatus.WaitingForMobileData -> {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.WifiOff, contentDescription = null)
+                    Text(
+                        "Download paused because you're connected to mobile data.",
+                        modifier = Modifier.padding(start = FariDimensions.space8),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                FilledTonalButton(
+                    onClick = onDownloadOverMobileData,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = CircleShape,
+                    contentPadding = PaddingValues(horizontal = FariDimensions.space20),
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.tertiary,
+                    ),
+                ) {
+                    Text("Download over cellular data anyway", modifier = Modifier.weight(1f))
+                    Icon(Icons.Outlined.FileDownload, contentDescription = null)
+                }
+            }
             is TtsModelStatus.Downloading -> {
                 val progress = status.progress
                 if (progress == null) CircularProgressIndicator()
